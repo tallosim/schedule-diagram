@@ -6,14 +6,15 @@ const STACKED = '(max-width: 860px)';
 const [MIN, MAX] = [10, 90];
 
 type Layout = 'x' | 'y';
-type Shares = Partial<Record<Layout, number>>;
+/** The map's share of the window for each layout, and the train details' share of the diagram's area */
+type Shares = Partial<Record<Layout | 'details', number>>;
 const KEY = 'menetrendabra.split';
 
 function read(): Shares {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown> | null;
     const share = (v: unknown) => (typeof v === 'number' && v >= MIN && v <= MAX ? v : undefined);
-    return { x: share(saved?.x), y: share(saved?.y) };
+    return { x: share(saved?.x), y: share(saved?.y), details: share(saved?.details) };
   } catch {
     return {};
   }
@@ -27,12 +28,19 @@ function save(shares: Shares) {
   }
 }
 
-/** The map's share of the window in percent, for side by side and stacked layouts. */
-export function useSplit(): { style: CSSProperties; shares: Shares; setShares: (s: Shares) => void } {
+export interface Split {
+  style: CSSProperties;
+  shares: Shares;
+  setShares: (s: Shares) => void;
+}
+
+/** The sizes the dividers were dragged to, in percent. */
+export function useSplit(): Split {
   const [shares, set] = useState(read);
   const style = {
     ...(shares.x !== undefined && { '--split-x': `${shares.x}%` }),
     ...(shares.y !== undefined && { '--split-y': `${shares.y}%` }),
+    ...(shares.details !== undefined && { '--split-details': `${shares.details}%` }),
   } as CSSProperties;
   return {
     style,
@@ -45,17 +53,22 @@ export function useSplit(): { style: CSSProperties; shares: Shares; setShares: (
 }
 
 interface Props {
-  /** The pane before the divider; its parent is the area being divided */
+  /** The map lies before its divider, the train details after theirs */
+  of: 'map' | 'details';
+  /** The pane being sized; its parent is the area being divided */
   pane: RefObject<HTMLElement | null>;
-  shares: Shares;
-  onChange: (shares: Shares) => void;
+  split: Split;
 }
 
-export function Splitter({ pane, shares, onChange }: Props) {
+export function Splitter({ of, pane, split: { shares, setShares } }: Props) {
   const t = useTexts();
-  const [layout, setLayout] = useState<Layout>(() => (matchMedia(STACKED).matches ? 'y' : 'x'));
+  const [mapLayout, setLayout] = useState<Layout>(() => (matchMedia(STACKED).matches ? 'y' : 'x'));
+  const layout = of === 'map' ? mapLayout : 'x';
+  const key = of === 'map' ? mapLayout : 'details';
+  // Which way the pane grows
+  const sign = of === 'map' ? 1 : -1;
   const [now, setNow] = useState(50);
-  // Where on the divider it was grabbed, so that it does not jump to the pointer
+  // Where the pointer would be at size zero, so that the divider does not jump to it
   const grab = useRef<number | null>(null);
 
   useEffect(() => {
@@ -69,9 +82,7 @@ export function Splitter({ pane, shares, onChange }: Props) {
   const measure = () => {
     const a = pane.current!.getBoundingClientRect();
     const b = pane.current!.parentElement!.getBoundingClientRect();
-    return layout === 'x'
-      ? { start: b.left, size: a.width, whole: b.width }
-      : { start: b.top, size: a.height, whole: b.height };
+    return layout === 'x' ? { size: a.width, whole: b.width } : { size: a.height, whole: b.height };
   };
   useEffect(() => {
     const observer = new ResizeObserver(() => {
@@ -83,8 +94,8 @@ export function Splitter({ pane, shares, onChange }: Props) {
   }, [layout]);
 
   const move = (share: number) =>
-    onChange({ ...shares, [layout]: Math.round(Math.max(MIN, Math.min(MAX, share)) * 10) / 10 });
-  const reset = () => onChange({ ...shares, [layout]: undefined });
+    setShares({ ...shares, [key]: Math.round(Math.max(MIN, Math.min(MAX, share)) * 10) / 10 });
+  const reset = () => setShares({ ...shares, [key]: undefined });
   const along = (e: { clientX: number; clientY: number }) => (layout === 'x' ? e.clientX : e.clientY);
 
   return (
@@ -92,7 +103,7 @@ export function Splitter({ pane, shares, onChange }: Props) {
       className="splitter"
       role="separator"
       tabIndex={0}
-      aria-label={t.resize}
+      aria-label={of === 'map' ? t.resize : t.resizeDetails}
       aria-orientation={layout === 'x' ? 'vertical' : 'horizontal'}
       aria-valuemin={MIN}
       aria-valuemax={MAX}
@@ -100,14 +111,12 @@ export function Splitter({ pane, shares, onChange }: Props) {
       title={t.resizeHint}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
-        const { start, size } = measure();
-        grab.current = along(e) - start - size;
+        grab.current = along(e) - sign * measure().size;
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         if (grab.current === null) return;
-        const { start, whole } = measure();
-        move(((along(e) - grab.current - start) / whole) * 100);
+        move(((sign * (along(e) - grab.current)) / measure().whole) * 100);
       }}
       onLostPointerCapture={() => {
         grab.current = null;
@@ -117,8 +126,8 @@ export function Splitter({ pane, shares, onChange }: Props) {
         const { size, whole } = measure();
         const share = (size / whole) * 100;
         const [less, more] = layout === 'x' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
-        if (e.key === less) move(share - 3);
-        else if (e.key === more) move(share + 3);
+        if (e.key === less) move(share - sign * 3);
+        else if (e.key === more) move(share + sign * 3);
         else if (e.key === 'Home') move(MIN);
         else if (e.key === 'End') move(MAX);
         else if (e.key === 'Enter') reset();

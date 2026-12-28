@@ -129,7 +129,16 @@ function Main({ base, view, update }: MainProps) {
       ? linesAt(popup.station)
       : network.lines.filter((l) => popup?.lines.includes(l.id));
 
+  const credits = (
+    <footer>
+      {t.credit(meta.feedVersion.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3'), meta.osmDate).map((c) => (
+        <span key={c}>{c}</span>
+      ))}
+    </footer>
+  );
+
   return (
+    // Without a line or route the map fills the window, with the search on top of it
     <div className={section ? 'app open' : 'app'} style={split.style}>
       <div className="side" ref={side}>
         <header className="top">
@@ -193,6 +202,14 @@ function Main({ base, view, update }: MainProps) {
               </div>
             </div>
           )}
+          {!section &&
+            (view.mode === 'route' && points.every((p) => p !== null) ? (
+              <p className="intro" role="alert">
+                {t.noRoute}
+              </p>
+            ) : (
+              <p className="intro">{view.mode === 'line' ? t.chooseLineHint : t.chooseRouteHint}</p>
+            ))}
         </header>
         <div className="map-area">
           <MapView
@@ -259,55 +276,36 @@ function Main({ base, view, update }: MainProps) {
             </div>
           )}
         </div>
+        {!section && credits}
       </div>
 
-      <Splitter pane={side} shares={split.shares} onChange={split.setShares} />
-
-      <main>
-        {section ? (
-          <Panel
-            // Filters and the selected train belong to one line or route
-            key={line ? line.id : routeKey}
-            base={base}
-            section={section}
-            title={title}
-            line={line}
-            date={date}
-            today={clamp(today)}
-            minutes={minutes}
-            dark={dark}
-            onDate={(d) => update({ date: d })}
-            onTrim={(from, to) => update({ from, to })}
-          />
-        ) : (
-          <div className="empty">
-            <svg viewBox="0 0 220 110" aria-hidden>
-              <path className="g" d="M20 12h190M20 40h190M20 70h190M20 98h190" />
-              <path className="a" d="M30 98 70 70h10l30-30h8l30-28" />
-              <path className="b" d="M62 12l34 28h10l44 30h6l40 28" />
-              <path className="c" d="M120 98l70-86" />
-            </svg>
-            {view.mode === 'line' ? (
-              <>
-                <h2>{t.chooseLine}</h2>
-                <p>{t.chooseLineHint}</p>
-              </>
-            ) : points.every((p) => p !== null) ? (
-              <p role="alert">{t.noRoute}</p>
-            ) : (
-              <>
-                <h2>{t.chooseRoute}</h2>
-                <p>{t.chooseRouteHint}</p>
-              </>
-            )}
-          </div>
-        )}
-        <footer>
-          {t.credit(meta.feedVersion.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3'), meta.osmDate).map((c) => (
-            <span key={c}>{c}</span>
-          ))}
-        </footer>
-      </main>
+      {section && (
+        <>
+          <Splitter of="map" pane={side} split={split} />
+          <main>
+            <Panel
+              // Filters and the selected train belong to one line or route
+              key={line ? line.id : routeKey}
+              base={base}
+              section={section}
+              title={title}
+              line={line}
+              date={date}
+              today={clamp(today)}
+              minutes={minutes}
+              dark={dark}
+              split={split}
+              onDate={(d) => update({ date: d })}
+              onTrim={(from, to) => update({ from, to })}
+              onClose={() => {
+                setPopup(null);
+                update(line ? { line: null, from: null, to: null } : { route: ['', ''] });
+              }}
+            />
+            {credits}
+          </main>
+        </>
+      )}
     </div>
   );
 }

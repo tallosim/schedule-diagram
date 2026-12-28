@@ -62,8 +62,16 @@ button[aria-pressed='true'] { background: var(--pressed); border-color: var(--mu
 .icon { min-width: 32px; padding: 0 6px; font-size: 18px; line-height: 1; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.app { display: grid; grid-template-columns: clamp(280px, var(--split-x, 36%), 100% - 400px) 0 minmax(0, 1fr); height: 100dvh; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100dvh; }
+.app.open { grid-template-columns: clamp(280px, var(--split-x, 36%), 100% - 400px) 0 minmax(0, 1fr); }
 .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+
+/* Nothing chosen yet: the map fills the window and the search floats over it. */
+.app:not(.open) .side { position: relative; border: 0; }
+.app:not(.open) .top { position: absolute; z-index: 8; top: 12px; left: 12px; width: min(360px, 100% - 24px); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+/* Its suggestions go over an open popup. */
+.app:not(.open) .top:focus-within { z-index: 12; }
+.app:not(.open) footer { background: var(--surface); }
 
 /* The divider takes no room itself: its grip lies over the border between the panes. */
 .splitter { position: relative; z-index: 15; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
@@ -75,7 +83,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 
 .top { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .top h1 { font-size: 20px; letter-spacing: -0.01em; align-self: center; }
-.top > .tabs, .top > .search, .top > .route { grid-column: 1 / -1; }
+.top > .tabs, .top > .search, .top > .route, .top > .intro { grid-column: 1 / -1; }
+.intro { color: var(--muted); font-size: 13px; }
 .lang { border-color: transparent; background: none; color: var(--muted); }
 
 .tabs { display: flex; }
@@ -129,6 +138,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .controls input { color: var(--text); }
 .title { display: flex; align-items: center; gap: 10px; flex-basis: 100%; min-width: 0; }
 .title h2 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title .icon { flex: none; margin-left: auto; }
 .km { color: var(--muted); white-space: nowrap; }
 .types button { padding: 4px 8px; }
 .types button[aria-pressed='false'] { color: var(--muted); }
@@ -168,7 +178,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .zoom button:first-child { border-radius: 6px 6px 0 0; }
 .zoom button:last-child { border-radius: 0 0 6px 6px; }
 
-.details { width: 290px; flex: none; overflow: auto; border-left: 1px solid var(--border); background: var(--surface); }
+.details { position: relative; display: flex; flex-direction: column; width: clamp(220px, var(--split-details, 290px), max(290px, 100% - 320px)); flex: none; border-left: 1px solid var(--border); background: var(--surface); }
+.details .scroll { flex: 1; min-height: 0; overflow: auto; }
+.details .splitter { position: absolute; inset: 0 auto 0 0; width: 0; }
 .details header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .details h3 { font-size: 15px; }
 .details p { color: var(--muted); font-size: 13px; }
@@ -186,26 +198,16 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .list tr[aria-selected='true'] { background: var(--pressed); }
 .list th button { border: 0; background: none; padding: 0; min-height: 24px; text-align: left; }
 
-.empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; color: var(--muted); }
-.empty h2 { color: var(--text); font-size: 20px; }
-.empty p { max-width: 42ch; }
-.empty svg { width: 220px; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 8px; }
-.empty .g { stroke: var(--grid-strong); stroke-width: 1; }
-.empty .a { stroke: var(--cat-2); }
-.empty .b { stroke: var(--cat-0); }
-.empty .c { stroke: var(--cat-1); }
 .splash { height: 100dvh; display: grid; place-content: center; text-align: center; gap: 8px; }
 
 footer { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 6px 14px 8px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--border); }
 
 @media (max-width: 1250px) and (min-width: 861px) {
-  .details { position: absolute; inset: 0 0 0 auto; z-index: 6; box-shadow: -8px 0 24px rgb(0 0 0 / 0.15); }
+  .details { position: absolute; inset: 0 0 0 auto; z-index: 6; max-width: calc(100% - 60px); box-shadow: -8px 0 24px rgb(0 0 0 / 0.15); }
 }
 @media (max-width: 860px) {
   /* The upper pane never gets smaller than its search fields. */
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 62dvh minmax(0, 1fr); }
-  .app.open { grid-template-rows: minmax(min-content, clamp(0px, var(--split-y, 38%), 100% - 220px)) 0 minmax(0, 1fr); }
-  .app:not(.open) .splitter { display: none; }
+  .app.open { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min-content, clamp(0px, var(--split-y, 38%), 100% - 220px)) 0 minmax(0, 1fr); }
   .splitter::before { inset: -10px 0; cursor: row-resize; }
   .splitter::after { left: calc(50% - 20px); top: -3px; width: 40px; height: 5px; }
   .side { border-right: 0; border-bottom: 1px solid var(--border); }
@@ -220,6 +222,7 @@ footer { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 6px 14px 8px; f
   .title h2 { font-size: 15px; }
   .badge.big { font-size: 14px; }
   .hint .help { display: none; }
+  .details .splitter { display: none; }
   .details { position: absolute; inset: auto 0 0; width: auto; max-height: 65%; z-index: 6; border-left: 0; border-top: 1px solid var(--border); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); }
   .zoom { right: 14px; bottom: 10px; }
   .list th, .list td { padding: 5px 8px; }
