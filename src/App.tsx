@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Base } from './data.ts';
+import { Flag } from './Flag.tsx';
 import { useBase, useClock, useView } from './hooks.ts';
 import { Icon } from './Icon.tsx';
 import { TextContext, texts, useTexts } from './i18n/index.ts';
@@ -162,11 +163,13 @@ function Main({ base, view, update }: MainProps) {
             </button>
             <button
               type="button"
-              className="lang"
+              className="icon"
               lang={otherLang}
+              aria-label={t.switchLang}
+              title={t.switchLang}
               onClick={() => update({ lang: otherLang })}
             >
-              {t.switchLang}
+              <Flag lang={otherLang} />
             </button>
           </div>
           <div className="tabs" role="group">

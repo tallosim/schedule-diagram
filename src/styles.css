@@ -96,7 +96,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .settings { display: flex; margin: -4px -6px -4px 0; }
 .settings button { background: none; color: var(--muted); }
 .settings button:hover:not(:disabled) { color: var(--text); }
-.settings .lang { padding: 2px 8px; font-size: 13px; }
+.flag { width: 21px; height: 14px; border-radius: 2.5px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); }
 
 /* The divider takes no room itself: its grip lies over the border between the panes. */
 .splitter { position: relative; z-index: 15; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
