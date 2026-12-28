@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
+import { Icon } from './Icon.tsx';
 import { useTexts } from './i18n/index.ts';
 import type { Network } from './shared/types.ts';
 import { fold } from './time.ts';
@@ -76,10 +77,11 @@ export function Search({ network, label, stationsOnly, value = '', hideLabel, on
   const open = query !== null && query.trim() !== '';
 
   return (
-    <div className="search">
+    <div className={hideLabel ? 'search big' : 'search'}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : undefined}>
         {label}
       </label>
+      {hideLabel && <Icon name="search" />}
       <input
         ref={input}
         id={id}
@@ -124,7 +126,7 @@ export function Search({ network, label, stationsOnly, value = '', hideLabel, on
               }}
             >
               {o.badge ? <span className="badge">{o.badge}</span> : <span className="dot" aria-hidden />}
-              {o.text}
+              <span>{o.text}</span>
             </li>
           ))}
         </ul>

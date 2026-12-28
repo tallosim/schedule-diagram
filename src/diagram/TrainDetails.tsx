@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { Icon } from '../Icon.tsx';
 import { useTexts } from '../i18n/index.ts';
 import type { Section } from '../route/section.ts';
 import type { Station } from '../shared/types.ts';
@@ -22,13 +23,13 @@ export function TrainDetails({ run, section, stations, split, onClose }: Props) 
   const inside = new Set(section.stations);
   const stops = run.train.t.flatMap((time, i) => (time === 0 ? [] : [{ i, station: run.path.s[i], time }]));
   return (
-    <aside className="details" ref={pane} aria-label={run.train.label}>
+    <aside className={`details c${run.train.c}`} ref={pane} aria-label={run.train.label}>
       <Splitter of="details" pane={pane} split={split} />
       <div className="scroll">
         <header>
           <div>
             <h3>
-              <i className={`key c${run.train.c}`} />
+              <i className="key" />
               <TrainName train={run.train} />
             </h3>
             <p>
@@ -37,7 +38,7 @@ export function TrainDetails({ run, section, stations, split, onClose }: Props) 
             </p>
           </div>
           <button type="button" className="icon" aria-label={t.close} onClick={onClose}>
-            ×
+            <Icon name="close" />
           </button>
         </header>
         <table>

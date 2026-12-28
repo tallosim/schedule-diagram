@@ -5,6 +5,7 @@ import { type Run, runsFor } from './diagram/runs.ts';
 import { TrainDetails } from './diagram/TrainDetails.tsx';
 import { TrainList } from './diagram/TrainList.tsx';
 import { useTrains } from './hooks.ts';
+import { Icon } from './Icon.tsx';
 import { useTexts } from './i18n/index.ts';
 import type { Section } from './route/section.ts';
 import { addDays, dayNumber } from './shared/days.ts';
@@ -60,19 +61,27 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
 
   return (
     <section className="panel" aria-label={title}>
-      <div className="controls">
-        <div className="title">
-          {line && <span className="badge big">{line.ref}</span>}
-          <h2>{title}</h2>
-          <span className="km">{Math.round(section.km.at(-1)!)} km</span>
-          <button type="button" className="icon" aria-label={t.backToMap} title={t.backToMap} onClick={onClose}>
-            ×
+      <header className="title">
+        {line && <span className="badge big">{line.ref}</span>}
+        <h2 title={title}>{title}</h2>
+        <span className="km">{Math.round(section.km.at(-1)!)} km</span>
+        <div className="tabs" role="group" aria-label={t.view}>
+          <button type="button" aria-pressed={!asList} onClick={() => setAsList(false)}>
+            {t.diagram}
+          </button>
+          <button type="button" aria-pressed={asList} onClick={() => setAsList(true)}>
+            {t.list}
           </button>
         </div>
+        <button type="button" className="icon plain" aria-label={t.backToMap} title={t.backToMap} onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </header>
+      <div className="controls">
         {line && (
           <div className="group">
-            <label>
-              {t.from}
+            <label className="field">
+              <span>{t.from}</span>
               <select
                 value={network.stations[first].id}
                 onChange={(e) => onTrim(e.target.value, network.stations[last].id)}
@@ -84,8 +93,8 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
                 ))}
               </select>
             </label>
-            <label>
-              {t.to}
+            <label className="field">
+              <span>{t.to}</span>
               <select
                 value={network.stations[last].id}
                 onChange={(e) => onTrim(network.stations[first].id, e.target.value)}
@@ -98,56 +107,60 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
               </select>
             </label>
             {!whole && (
-              <button type="button" onClick={() => onTrim(null, null)}>
+              <button type="button" className="plain" onClick={() => onTrim(null, null)}>
                 {t.wholeLine}
               </button>
             )}
           </div>
         )}
-        <div className="group">
-          <button
-            type="button"
-            className="icon"
-            aria-label={t.previousDay}
-            disabled={date <= meta.firstDay}
-            onClick={() => onDate(addDays(date, -1))}
-          >
-            ‹
-          </button>
-          <label>
-            <span className="sr-only">{t.date}</span>
-            <input
-              type="date"
-              value={date}
-              min={meta.firstDay}
-              max={meta.lastDay}
-              onChange={(e) => e.target.value && onDate(e.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="icon"
-            aria-label={t.nextDay}
-            disabled={date >= meta.lastDay}
-            onClick={() => onDate(addDays(date, 1))}
-          >
-            ›
-          </button>
-          {date !== today && (
-            <button type="button" onClick={() => onDate(null)}>
-              {t.today}
-            </button>
-          )}
-        </div>
-        <label>
-          {t.direction}
+        <label className="field">
+          <span>{t.direction}</span>
           <select value={direction} onChange={(e) => setDirection(Number(e.target.value) as 0 | 1 | -1)}>
             <option value={0}>{t.both}</option>
             <option value={1}>{t.towards(name(last))}</option>
             <option value={-1}>{t.towards(name(first))}</option>
           </select>
         </label>
-        <div className="group types" role="group" aria-label={t.trainTypes}>
+        <div className="group">
+          <div className="stepper">
+            <button
+              type="button"
+              className="icon"
+              aria-label={t.previousDay}
+              title={t.previousDay}
+              disabled={date <= meta.firstDay}
+              onClick={() => onDate(addDays(date, -1))}
+            >
+              <Icon name="left" />
+            </button>
+            <label>
+              <span className="sr-only">{t.date}</span>
+              <input
+                type="date"
+                value={date}
+                min={meta.firstDay}
+                max={meta.lastDay}
+                onChange={(e) => e.target.value && onDate(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="icon"
+              aria-label={t.nextDay}
+              title={t.nextDay}
+              disabled={date >= meta.lastDay}
+              onClick={() => onDate(addDays(date, 1))}
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          {date !== today && (
+            <button type="button" className="plain" onClick={() => onDate(null)}>
+              {t.today}
+            </button>
+          )}
+        </div>
+        <div className="types" role="group" aria-label={t.trainTypes}>
           {t.categories.map((label, c) => (
             <button
               key={label}
@@ -160,14 +173,6 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
               {label} <small>{counts[c]}</small>
             </button>
           ))}
-        </div>
-        <div className="group tabs" role="group" aria-label={t.view}>
-          <button type="button" aria-pressed={!asList} onClick={() => setAsList(false)}>
-            {t.diagram}
-          </button>
-          <button type="button" aria-pressed={asList} onClick={() => setAsList(true)}>
-            {t.list}
-          </button>
         </div>
       </div>
 

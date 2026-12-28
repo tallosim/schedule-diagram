@@ -46,6 +46,8 @@ interface Props {
   marked: { station: number; label: string }[];
   /** Move the map to a station; a new object each time */
   focus: { station: number } | null;
+  /** Height of the map's upper part that lies under the search card, px */
+  covered: () => number;
   onPick: (popup: MapPopup) => void;
   onMove: () => void;
 }
@@ -71,14 +73,14 @@ const lineString = (coordinates: LonLat[]) => ({
   geometry: { type: 'LineString' as const, coordinates },
 });
 
-export function MapView({ base, dark, selected, marked, focus, onPick, onMove }: Props) {
+export function MapView({ base, dark, selected, marked, focus, covered, onPick, onMove }: Props) {
   const t = useTexts();
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null);
-  const handlers = useRef({ onPick, onMove });
-  handlers.current = { onPick, onMove };
+  const handlers = useRef({ covered, onPick, onMove });
+  handlers.current = { covered, onPick, onMove };
   const camera = useRef<{ center: LonLat; zoom: number } | null>(null);
 
   useEffect(() => {
@@ -161,7 +163,11 @@ export function MapView({ base, dark, selected, marked, focus, onPick, onMove }:
     const bounds = selected.reduce((b, p) => b.extend(p), new LngLatBounds(selected[0], selected[0]));
     // The map may have just shrunk to make room for the diagram, which it would notice too late.
     map.resize();
-    const padding = Math.min(48, map.getContainer().clientHeight * 0.12);
+    const height = map.getContainer().clientHeight;
+    const edge = Math.min(48, height * 0.12);
+    // Keep the section clear of the search card, unless that leaves too little of the map.
+    const top = Math.min(edge + handlers.current.covered(), height * 0.6);
+    const padding = { top, right: edge, bottom: edge, left: edge };
     map.fitBounds(bounds, { padding, maxZoom: 12, duration: 700 });
   }, [map, selected]);
 
