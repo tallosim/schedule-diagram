@@ -15,6 +15,8 @@ export interface BuiltTrain {
   label: string;
   to: string;
   c: Category;
+  agency: string;
+  color?: [line: string, text: string];
   stations: string[];
   /** Units of 10 m from the start */
   k: number[];
@@ -93,9 +95,9 @@ export function categorize(
   skips: number,
 ): Category {
   if (trip.bus) return BUS;
-  if (/^(IC|EC|EN|RJ|RJX|NJ)\b/i.test(trip.longName) || /^IR/.test(trip.shortName)) return LONG_DISTANCE;
-  if (/^[ZG]\d/.test(trip.shortName)) return FAST;
-  if (trip.shortName || /^Sz /.test(trip.longName)) return STOPPING;
+  if (/^(IC|EC|EN|IR|Ex|Gy|RJ|RJX|NJ)\b/i.test(trip.longName) || /^IR/.test(trip.shortName)) return LONG_DISTANCE;
+  if (/^[ZG]\d/.test(trip.shortName) || /^S \d/.test(trip.longName)) return FAST;
+  if (trip.shortName || /^(VE)?Sz /.test(trip.longName)) return STOPPING;
   // A number followed by a name, such as "9600 HELIKON", is an express.
   if (/^\d+ \S/.test(trip.longName) && !/BAGOLYVONAT/.test(trip.longName)) return LONG_DISTANCE;
   return skips > 0.25 ? FAST : STOPPING;
@@ -266,10 +268,10 @@ export function buildTrains(
     const label = trainLabel(trip);
     const c = categorize(trip, passed / Math.max(1, stations.length - 2));
     const to = trip.headsign || name(stations.at(-1)!);
-    const key = JSON.stringify([label, to, c, stations, t, r]);
+    const key = JSON.stringify([label, to, c, trip.agency, trip.color, stations, t, r]);
     const same = merged.get(key);
     if (same) days.forEach((d, i) => (same.days[i] |= d));
-    else merged.set(key, { label, to, c, stations, k, t, r, days: days.slice() });
+    else merged.set(key, { label, to, c, agency: trip.agency, color: trip.color, stations, k, t, r, days: days.slice() });
   }
   return { trains: [...merged.values()], stats };
 }

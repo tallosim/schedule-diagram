@@ -11,5 +11,33 @@
   },
   "avoidRelations": {
     "14880179": "Line 32, the curve at Érd: GTFS shapes show Pécs-line trains staying on line 40"
+  },
+  "trainTypes": {
+    "IC": {
+      "HERNÁD": "The feed calls its replacement buses ICB; Hernád InterCity in MÁV's 2026-2027 timetable news",
+      "HERNÁD - ZEMPLÉN": "The feed calls its replacement buses ICB",
+      "TÓPART": "Tópart InterCity on MÁV's Balaton page",
+      "AGRAM - TÓPART": "The feed calls its replacement buses ICB",
+      "DRÁVA": "The feed calls its replacement buses ICB; IC 350-353 in MÁV's 2026-2027 timetable news",
+      "MURA": "The feed calls its replacement buses ICB; IC 350-353 in MÁV's 2026-2027 timetable news",
+      "CITADELLA": "The feed calls its replacement buses ICB; Citadella IC in MÁV's notices",
+      "LATORCA": "IC 31, 33 and 34 in MÁV's notices",
+      "BEREG": "IC 32 and 35 in MÁV's 2026-2027 timetable news"
+    },
+    "IR": {
+      "CÍVIS": "Cívis InterRégió in MÁV's notices",
+      "HELIKON": "Helikon InterRégió in MÁV's 2026-2027 timetable news",
+      "PANNÓNIA": "Pannónia InterRégió in MÁV's 2026-2027 timetable news",
+      "FENYVES": "Fenyves InterRégió in MÁV's 2026-2027 timetable news",
+      "RÁBA": "Rába InterRégió (19203) in MÁV's 2026-2027 timetable news",
+      "GEMENC": "Gemenc InterRégió in MÁV's notices",
+      "KATICA": "Katica InterRégió on MÁV's Balaton pages",
+      "DÉLI -> PARTI": "Déli->Parti InterRégió on MÁV's Balaton page",
+      "DÉLI <- PARTI": "Déli->Parti InterRégió on MÁV's Balaton page",
+      "KISKUN": "Kiskun InterRégió until 12 December 2026, when the name was dropped"
+    },
+    "S": {
+      "LESENCE": "Lesence sebesvonat on MÁV's Balaton page; two of its numbers went to Helikon"
+    }
   }
 }

@@ -5,14 +5,17 @@ import type { Section } from '../route/section.ts';
 import type { Station } from '../shared/types.ts';
 import { clock } from '../time.ts';
 import { draw, FONT_FAMILY, readTheme } from './draw.ts';
+import { Key } from './Key.tsx';
 import type { Point, Run } from './runs.ts';
-import { TrainName } from './TrainName.tsx';
+import { Agency, TrainName } from './TrainName.tsx';
 import { fullWindow, pan, placeLabels, type Plot, timeSteps, toK, toT, toX, toY, zoom } from './scale.ts';
 
 interface Props {
   name: string;
   section: Section;
   stations: Station[];
+  /** Shown in bold: junctions, and where trains start or end */
+  bold: Set<number>;
   runs: Run[];
   now: number | null;
   dark: boolean;
@@ -21,8 +24,9 @@ interface Props {
 }
 
 const ruler = document.createElement('canvas').getContext('2d')!;
-function labelWidth(text: string): number {
-  ruler.font = `12px ${FONT_FAMILY}`;
+function labelWidth(text: string, isBold = false): number {
+  // As .station.major in the stylesheet
+  ruler.font = `${isBold ? 700 : 400} 12px ${FONT_FAMILY}`;
   return ruler.measureText(text).width;
 }
 
@@ -57,7 +61,7 @@ function nearest(runs: Run[], x: number, y: number, reach: number, px: (t: numbe
   return best as { d: number; run: Run; from: Point; to: Point; time: number } | null;
 }
 
-export function Diagram({ name, section, stations, runs, now, dark, selected, onSelect }: Props) {
+export function Diagram({ name, section, stations, bold, runs, now, dark, selected, onSelect }: Props) {
   const t = useTexts();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -94,7 +98,11 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
   const names = useMemo(() => section.stations.map((s) => stations[s].name), [section, stations]);
   const narrow = size.width < 560;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const widths = useMemo(() => names.map(labelWidth), [names, fontReady]);
+  const widths = useMemo(
+    () => names.map((n, i) => labelWidth(n, bold.has(section.stations[i]))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [names, bold, fontReady],
+  );
   const longest = Math.max(...widths);
   // The km column stands between the names and the plot, clear of the first time label,
   // which is centred on the plot's edge.
@@ -108,9 +116,11 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
   const importance = useMemo(() => {
     const stops = section.stations.map(() => 0);
     for (const r of runs) for (const p of r.pieces.flat()) if (p.stop) stops[p.at]++;
+    // Where there is no room for every name, the bold ones go first.
+    section.stations.forEach((s, i) => bold.has(s) && (stops[i] += 1e6));
     stops[0] = stops[stops.length - 1] = Infinity;
     return stops;
-  }, [runs, section]);
+  }, [runs, section, bold]);
 
   const ys = section.km.map((k) => toY(win, plot, k));
   const visible = ys.map((y) => y >= plot.top && y <= plot.top + plot.height);
@@ -139,7 +149,7 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
       hovered: hover?.run.key ?? null,
       selected,
       now,
-      theme: readTheme(c),
+      theme: readTheme(c, dark),
     });
   }, [size, win, plot, runs, section, labelled, hover, selected, now, dark, fontReady]);
 
@@ -188,8 +198,13 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
   const ticks: number[] = [];
   for (let m = Math.ceil(win.t0 / major) * major; m <= win.t1; m += major) ticks.push(m);
   const room = plot.left - kmWidth - 16;
-  const fitted = (i: number) =>
-    widths[i] <= room + 1 ? names[i] : `${names[i].slice(0, Math.floor((names[i].length * room) / widths[i]) - 1)}…`;
+  const fitted = (i: number) => {
+    if (widths[i] <= room + 1) return names[i];
+    const isBold = bold.has(section.stations[i]);
+    let length = names[i].length - 1;
+    while (length > 1 && labelWidth(`${names[i].slice(0, length)}…`, isBold) > room) length--;
+    return `${names[i].slice(0, length)}…`;
+  };
   const nowText = now !== null && now >= win.t0 && now <= win.t1 ? `${t.now} ${clock(now)}` : null;
   const nowWidth = nowText ? labelWidth(nowText) + 14 : 0;
   // Centred on its line, but never over the edge
@@ -274,7 +289,13 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
                   x={plot.left - 8 - kmWidth}
                   y={ys[i] + 4}
                   textAnchor="end"
-                  className={hover && (hover.from.at === i || hover.to.at === i) ? 'station on' : 'station'}
+                  className={[
+                    'station',
+                    bold.has(section.stations[i]) && 'major',
+                    hover && (hover.from.at === i || hover.to.at === i) && 'on',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 >
                   {fitted(i)}
                 </text>
@@ -305,8 +326,9 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
           }}
         >
           <strong>
-            <i className={`key c${hover.run.train.c}`} />
+            <Key train={hover.run.train} dark={dark} />
             <TrainName train={hover.run.train} />
+            <Agency train={hover.run.train} />
           </strong>
           <span className="journey">
             {stations[hover.run.path.s[hover.run.train.t.findIndex((s) => s !== 0)]].name} → {hover.run.train.to}

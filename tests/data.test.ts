@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { completeLine, mention } from '../scripts/lib/lines.ts';
 import { Graph } from '../scripts/lib/graph.ts';
-import { parseTime, serviceDays, type Feed, type Trip } from '../scripts/lib/gtfs.ts';
+import { parseTime, routeColors, serviceDays, type Feed, type Trip } from '../scripts/lib/gtfs.ts';
 import { buildTrains, categorize, trainLabel } from '../scripts/lib/trains.ts';
+import { addTypes, type TypeTables } from '../scripts/lib/types.ts';
 import { dayNumber, isoDay, runsOn, toMask, weekday } from '../src/shared/days.ts';
 
 describe('days', () => {
@@ -29,6 +30,10 @@ describe('days', () => {
 });
 
 describe('GTFS', () => {
+  it('reads route colours', () => {
+    expect(routeColors({ route_color: 'FECC00', route_text_color: '000000' })).toEqual(['#fecc00', '#000000']);
+    expect(routeColors({ route_color: '', route_text_color: '' })).toBeUndefined();
+  });
   it('reads times past midnight', () => {
     expect(parseTime('25:10:30')).toBe(1510.5);
   });
@@ -38,8 +43,12 @@ describe('GTFS', () => {
       categorize({ shortName, longName, bus }, skips);
     expect(type('', 'IC 829 SOMOGY')).toBe(0);
     expect(type('', '9600 HELIKON')).toBe(0);
+    expect(type('', 'IR 9600 HELIKON')).toBe(0);
     expect(type('Z50', '')).toBe(1);
     expect(type('S50', '')).toBe(2);
+    expect(type('', 'S 19711 VÍZIPÓK')).toBe(1);
+    expect(type('', 'Ex 846 TÓPART')).toBe(0);
+    expect(type('', 'VESz 7810', 0.6)).toBe(2);
     expect(type('', '9166', 0.6)).toBe(1);
     expect(type('', '9166', 0.1)).toBe(2);
     expect(type('', 'Pótló 37527', 0, true)).toBe(3);
@@ -120,5 +129,35 @@ describe('completeLine', () => {
   it('matches by town', () => {
     expect(mention('Budapest–Pécs', 'Budapest-Déli')).toBe(0);
     expect(mention('Budapest–Pécs', 'Dombóvár')).toBe(-1);
+  });
+});
+
+describe('train types', () => {
+  const tables: TypeTables = {
+    source: '',
+    tables: [
+      { days: [['2026-12-13', '2026-12-20']], types: { IC: [182], Sz: [7906] } },
+      { days: [['2026-12-15', '2026-12-20']], types: { Ex: [182] } },
+    ],
+  };
+  const typed = (longName: string, extra: Partial<Trip> = {}) => {
+    const feed = {
+      firstDay: dayNumber('2026-12-12'),
+      services: new Map([['daily', new Uint8Array(5).fill(1)]]),
+      trips: [{ ...trip('t', 'daily', []), shortName: '', longName, ...extra }],
+    } as unknown as Feed;
+    addTypes(feed, tables, new Map([['HERNÁD', 'IR']]));
+    return feed.trips.map((t) => `${t.longName}: ${feed.services.get(t.service)!.join('')}`);
+  };
+  it('splits a train that changes type, and goes by name before the timetable starts', () => {
+    expect(typed('182 HERNÁD ')).toEqual(['IR 182 HERNÁD: 10000', 'IC 182 HERNÁD: 01100', 'Ex 182 HERNÁD: 00011']);
+  });
+  it('keeps a train that has one type in one piece', () => {
+    expect(typed('7906 ')).toEqual(['Sz 7906: 11111']);
+  });
+  it('leaves unknown trains, buses and given types alone', () => {
+    expect(typed('1 X')).toEqual(['1 X: 11111']);
+    expect(typed('EC 182')).toEqual(['EC 182: 11111']);
+    expect(typed('182 HERNÁD', { bus: true })).toEqual(['182 HERNÁD: 11111']);
   });
 });

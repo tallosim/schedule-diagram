@@ -23,7 +23,7 @@ export function between(line: LonLat[], a: LonLat, b: LonLat): LonLat[] {
 }
 
 /** Map geometry of a section, station pair by station pair. */
-export function sectionGeometry(section: Section, network: Network, shapes: LineShapes): LonLat[] {
+export function sectionGeometry(section: Pick<Section, 'stations' | 'files'>, network: Network, shapes: LineShapes): LonLat[] {
   const tracks = new Map<string, LonLat[]>();
   for (const f of shapes.features) {
     if (f.properties.id && f.geometry.type === 'LineString') {

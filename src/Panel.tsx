@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Base } from './data.ts';
 import { Diagram } from './diagram/Diagram.tsx';
+import { Key } from './diagram/Key.tsx';
+import { majorStations } from './diagram/major.ts';
 import { type Run, runsFor } from './diagram/runs.ts';
 import { TrainDetails } from './diagram/TrainDetails.tsx';
 import { TrainList } from './diagram/TrainList.tsx';
@@ -9,7 +11,7 @@ import { Icon } from './Icon.tsx';
 import { useTexts } from './i18n/index.ts';
 import type { Section } from './route/section.ts';
 import { addDays, dayNumber } from './shared/days.ts';
-import { BUS, type Line } from './shared/types.ts';
+import { BUS, type Category, type Line, type Train } from './shared/types.ts';
 import type { Split } from './Splitter.tsx';
 
 interface Props {
@@ -23,6 +25,8 @@ interface Props {
   minutes: number;
   dark: boolean;
   split: Split;
+  /** Shows a train's whole route on the map, or none */
+  onMap: (run: Run | null) => void;
   onDate: (date: string | null) => void;
   onTrim: (from: string | null, to: string | null) => void;
   onClose: () => void;
@@ -30,7 +34,7 @@ interface Props {
 
 const NO_RUNS: Run[] = [];
 
-export function Panel({ base, section, title, line, date, today, minutes, dark, split, onDate, onTrim, onClose }: Props) {
+export function Panel({ base, section, title, line, date, today, minutes, dark, split, onMap, onDate, onTrim, onClose }: Props) {
   const t = useTexts();
   const { meta, network } = base;
   const [files, retry] = useTrains(section.files);
@@ -38,6 +42,12 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
   const [direction, setDirection] = useState<0 | 1 | -1>(0);
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // Stays on from one train to the next, until none is selected
+  const [mapped, setMapped] = useState(false);
+  const select = (key: string | null) => {
+    setSelected(key);
+    if (key === null) setMapped(false);
+  };
 
   const all = useMemo(
     () =>
@@ -46,13 +56,37 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
         : NO_RUNS,
     [files, section, date, meta],
   );
+  // From all trains of the day, so that the filters do not change it
+  const major = useMemo(() => majorStations(network, section, all), [network, section, all]);
   const oneWay = useMemo(
     () => (direction ? all.filter((r) => r.direction === direction) : all),
     [all, direction],
   );
   const runs = useMemo(() => oneWay.filter((r) => !hidden.includes(r.train.c)), [oneWay, hidden]);
   const run = runs.find((r) => r.key === selected) ?? null;
-  const counts = [0, 1, 2, 3].map((c) => oneWay.filter((r) => r.train.c === c).length);
+  const mappedRun = mapped ? run : null;
+  useEffect(() => {
+    onMap(mappedRun);
+    return () => onMap(null);
+  }, [mappedRun, onMap]);
+  const categories = useMemo(
+    () =>
+      ([0, 1, 2, 3] as Category[]).map((c) => {
+        const trains = oneWay.map((r) => r.train).filter((train) => train.c === c);
+        // One key for each colour, the most frequent first
+        const colors = new Map<string | undefined, { train: Train; n: number }>();
+        for (const train of trains) {
+          const same = colors.get(train.color?.[0]);
+          if (same) same.n++;
+          else colors.set(train.color?.[0], { train, n: 1 });
+        }
+        const keys: Pick<Train, 'c' | 'color'>[] = [...colors.values()]
+          .sort((a, b) => b.n - a.n)
+          .map(({ train }) => train);
+        return { c, count: trains.length, keys: keys.length ? keys : [{ c }] };
+      }),
+    [oneWay],
+  );
 
   const name = (i: number) => network.stations[i].name;
   const [first, last] = [section.stations[0], section.stations.at(-1)!];
@@ -161,16 +195,18 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
           )}
         </div>
         <div className="types" role="group" aria-label={t.trainTypes}>
-          {t.categories.map((label, c) => (
+          {categories.map(({ c, count, keys }) => (
             <button
-              key={label}
+              key={c}
               type="button"
               aria-pressed={!hidden.includes(c)}
-              disabled={counts[c] === 0}
+              disabled={count === 0}
               onClick={() => setHidden((h) => (h.includes(c) ? h.filter((x) => x !== c) : [...h, c]))}
             >
-              <i className={`key c${c}`} />
-              {label} <small>{counts[c]}</small>
+              {keys.map((train) => (
+                <Key key={train.color?.[0] ?? ''} train={train} dark={dark} />
+              ))}
+              {t.categories[c]} <small>{count}</small>
             </button>
           ))}
         </div>
@@ -182,8 +218,9 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             runs={runs}
             section={section}
             stations={network.stations}
+            dark={dark}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={select}
           />
         ) : (
           <Diagram
@@ -191,11 +228,12 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             name={title}
             section={section}
             stations={network.stations}
+            bold={major}
             runs={runs}
             now={date === today ? minutes : null}
             dark={dark}
             selected={run?.key ?? null}
-            onSelect={setSelected}
+            onSelect={select}
           />
         )}
         {run && (
@@ -203,8 +241,11 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             run={run}
             section={section}
             stations={network.stations}
+            dark={dark}
             split={split}
-            onClose={() => setSelected(null)}
+            mapped={mapped}
+            onMapped={setMapped}
+            onClose={() => select(null)}
           />
         )}
         {files.state === 'loading' && <p className="notice">{t.loading}</p>}

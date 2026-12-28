@@ -62,6 +62,10 @@ export interface Train {
   label: string;
   to: string;
   c: Category;
+  /** Who runs it, as the feed names them: MÁV, GYSEV or Gyermekvasút */
+  agency: string;
+  /** The feed's colours of the route: line and text, #rrggbb. Many routes have none. */
+  color?: [line: string, text: string];
   /** Index into TrainFile.paths */
   p: number;
   /**

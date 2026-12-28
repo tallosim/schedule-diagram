@@ -1,3 +1,5 @@
+import { edgeOf } from './colors.ts';
+import { BUS, type Train } from '../shared/types.ts';
 import type { Run } from './runs.ts';
 import { SYMBOLS } from './symbols.ts';
 import { type TrainName, trainName } from './names.ts';
@@ -10,14 +12,16 @@ export interface Theme {
   grid: string;
   gridStrong: string;
   accent: string;
-  /** By Category */
+  dark: boolean;
+  /** By Category, for trains without a colour in the feed */
   colors: string[];
 }
 
-export function readTheme(element: Element): Theme {
+export function readTheme(element: Element, dark: boolean): Theme {
   const css = getComputedStyle(element);
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
+    dark,
     surface: v('--surface'),
     text: v('--text'),
     muted: v('--muted'),
@@ -88,12 +92,22 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const base = pxPerMinute > 1.2 ? 2 : 1.4;
+  const paint = ({ train }: Run) => {
+    const color = train.color?.[0] ?? theme.colors[train.c];
+    return { color, edge: train.color && edgeOf(train.color, theme.dark) };
+  };
   const line = (run: Run, width: number, alpha: number) => {
     ctx.globalAlpha = alpha;
-    ctx.strokeStyle = theme.colors[run.train.c];
-    ctx.lineWidth = width;
-    ctx.setLineDash(run.train.c === 3 ? [5, 4] : []);
+    ctx.setLineDash(run.train.c === BUS ? [6, 6] : []);
     path(run);
+    const { color, edge } = paint(run);
+    if (edge) {
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = width + (theme.dark ? 1.2 : 0.8);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
     ctx.stroke();
   };
   for (const run of runs) if (run.key !== focus) line(run, base, focus ? (scene.selected ? 0.25 : 0.55) : 0.9);
@@ -102,12 +116,13 @@ export function draw(ctx: CanvasRenderingContext2D, scene: Scene) {
 
   // Request stops, once there is room to tell them from the line
   const dots = (run: Run, r: number) => {
+    const { color, edge } = paint(run);
     for (const q of run.pieces.flat()) {
       if (!q.stop || (!q.request && run.key !== focus)) continue;
       ctx.beginPath();
       ctx.arc((x(q.arr) + x(q.dep)) / 2, y(q.km), r, 0, 2 * Math.PI);
-      ctx.fillStyle = q.request ? theme.surface : theme.colors[run.train.c];
-      ctx.strokeStyle = theme.colors[run.train.c];
+      ctx.fillStyle = q.request ? theme.surface : color;
+      ctx.strokeStyle = edge ?? color;
       ctx.lineWidth = 1.5;
       ctx.fill();
       ctx.stroke();
@@ -143,17 +158,21 @@ const BADGE = 10;
 const GAP = 3;
 const outlines = new Map<string, Path2D>();
 
-function nameWidth(ctx: CanvasRenderingContext2D, { type, code, text }: TrainName): number {
+/** The agency is only written where trains of several run. */
+type Label = TrainName & { agency?: string; color?: Train['color'] };
+
+function nameWidth(ctx: CanvasRenderingContext2D, { type, code, text, agency }: Label): number {
   const parts: number[] = [];
   if (type) parts.push((SYMBOLS[type].width / SYMBOLS[type].height) * BADGE);
   if (code) parts.push(ctx.measureText(code).width + 6);
   if (text) parts.push(ctx.measureText(text).width);
+  if (agency) parts.push(ctx.measureText(agency).width + 6);
   return parts.reduce((sum, w) => sum + w, 0) + GAP * (parts.length - 1);
 }
 
 /** Badges and text in a row, centred on the origin and standing just above the train's line. */
-function drawName(ctx: CanvasRenderingContext2D, name: TrainName, ink: string, surface: string) {
-  const { type, code, text } = name;
+function drawName(ctx: CanvasRenderingContext2D, name: Label, ink: string, surface: string) {
+  const { type, code, text, agency, color } = name;
   const top = -4 - BADGE;
   const width = nameWidth(ctx, name);
   let left = -width / 2;
@@ -163,6 +182,7 @@ function drawName(ctx: CanvasRenderingContext2D, name: TrainName, ink: string, s
   ctx.globalAlpha = 1;
   ctx.fillStyle = ink;
   if (type) {
+    if (type === 'IR' && color) ctx.fillStyle = color[0];
     const shape = SYMBOLS[type];
     if (!outlines.has(type)) outlines.set(type, new Path2D(shape.path));
     const scale = BADGE / shape.height;
@@ -171,19 +191,32 @@ function drawName(ctx: CanvasRenderingContext2D, name: TrainName, ink: string, s
     ctx.scale(scale, scale);
     ctx.fill(outlines.get(type)!);
     ctx.restore();
+    ctx.fillStyle = ink;
     left += shape.width * scale + GAP;
   }
   if (code) {
     const w = ctx.measureText(code).width + 6;
+    ctx.fillStyle = color?.[0] ?? ink;
     ctx.beginPath();
     ctx.roundRect(left, top, w, BADGE, 2);
     ctx.fill();
-    ctx.fillStyle = surface;
+    ctx.fillStyle = color?.[1] ?? surface;
     ctx.fillText(code, left + 3, -5);
     ctx.fillStyle = ink;
     left += w + GAP;
   }
-  if (text) ctx.fillText(text, left, -5);
+  if (text) {
+    ctx.fillText(text, left, -5);
+    left += ctx.measureText(text).width + GAP;
+  }
+  if (agency) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.roundRect(left + 0.5, top, ctx.measureText(agency).width + 5, BADGE, 2);
+    ctx.stroke();
+    ctx.fillText(agency, left + 3, -5);
+  }
 }
 
 /** Train names along their lines, wherever they fit without touching each other. */
@@ -195,13 +228,19 @@ function trainNames(
   focus: string | null,
 ) {
   const CELL = 9;
+  const severalAgencies = new Set(runs.map((r) => r.train.agency)).size > 1;
   const taken = new Set<string>();
   ctx.font = FONT;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const ordered = focus ? runs.toSorted((a, b) => +(b.key === focus) - +(a.key === focus)) : runs;
   for (const run of ordered) {
-    const name = trainName(run.train);
+    const faded = focus !== null && run.key !== focus;
+    const name: Label = {
+      ...trainName(run.train),
+      agency: severalAgencies ? run.train.agency : undefined,
+      color: faded ? undefined : run.train.color,
+    };
     const width = nameWidth(ctx, name) + 8;
     for (const piece of run.pieces) {
       const pts = piece.flatMap((q) => [[x(q.arr), y(q.km)], [x(q.dep), y(q.km)]]);
@@ -238,7 +277,7 @@ function trainNames(
         ctx.save();
         ctx.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         ctx.rotate(angle);
-        drawName(ctx, name, focus && run.key !== focus ? theme.muted : theme.text, theme.surface);
+        drawName(ctx, name, faded ? theme.muted : theme.text, theme.surface);
         ctx.restore();
         break;
       }

@@ -42,7 +42,7 @@ const hu = {
   categories: ['Távolsági', 'Gyorsított', 'Személy', 'Pótlóbusz'],
   trainTypes: 'Vonatfajták',
   types: {
-    rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Expresszvonat',
+    rj: 'Railjet', rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Expresszvonat',
     Gy: 'Gyorsvonat', S: 'Sebesvonat', Sz: 'Személyvonat', IR: 'InterRégió', bus: 'Vonatpótló autóbusz',
   },
   diagram: 'Ábra',
@@ -56,6 +56,7 @@ const hu = {
   noTrains: 'Ezen a napon a beállított szűrőkkel nincs vonat ezen a szakaszon.',
   train: 'Vonat',
   destination: 'Célállomás',
+  agency: 'Vasúttársaság',
   arrival: 'Érk.',
   departure: 'Ind.',
   between: (a: string, b: string) => `${a} és ${b} között`,
@@ -63,6 +64,7 @@ const hu = {
   request: 'feltételes megálló',
   close: 'Bezárás',
   backToMap: 'Vissza a térképhez',
+  routeOnMap: 'Teljes útvonal a térképen',
   now: 'most',
   previousDayTrain: 'az előző napon indult',
   map: 'Vasútvonalak térképe',
@@ -76,6 +78,8 @@ const hu = {
   credit: (feed: string, osm: string) =>
     [`Menetrend: MÁV GTFS, ${feed}`, `Vonalak: © OpenStreetMap közreműködői (ODbL), ${osm}`],
   switchLang: 'English',
+  lightTheme: 'Világos megjelenés',
+  darkTheme: 'Sötét megjelenés',
 };
 
 const en: typeof hu = {
@@ -118,7 +122,7 @@ const en: typeof hu = {
   categories: ['Long-distance', 'Fast regional', 'Stopping', 'Replacement bus'],
   trainTypes: 'Train types',
   types: {
-    rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Express train',
+    rj: 'Railjet', rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Express train',
     Gy: 'Fast train', S: 'Semi-fast train', Sz: 'Stopping train', IR: 'InterRégió', bus: 'Rail replacement bus',
   },
   diagram: 'Diagram',
@@ -132,6 +136,7 @@ const en: typeof hu = {
   noTrains: 'No trains run on this section on this day with these filters.',
   train: 'Train',
   destination: 'Destination',
+  agency: 'Operator',
   arrival: 'Arr.',
   departure: 'Dep.',
   between: (a, b) => `between ${a} and ${b}`,
@@ -139,6 +144,7 @@ const en: typeof hu = {
   request: 'request stop',
   close: 'Close',
   backToMap: 'Back to the map',
+  routeOnMap: 'Full route on the map',
   now: 'now',
   previousDayTrain: 'left the day before',
   map: 'Map of railway lines',
@@ -152,6 +158,8 @@ const en: typeof hu = {
   credit: (feed, osm) =>
     [`Timetable: MÁV GTFS, ${feed}`, `Lines: © OpenStreetMap contributors (ODbL), ${osm}`],
   switchLang: 'Magyar',
+  lightTheme: 'Light theme',
+  darkTheme: 'Dark theme',
 };
 
 export const texts: Record<Lang, typeof hu> = { hu, en };

@@ -6,6 +6,17 @@
     <meta name="description" content="Út–idő diagram a magyar vasútvonalakról · Time–distance diagrams for Hungarian railway lines" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script>
+      // Before the first paint. The rest is in src/theme.ts.
+      (() => {
+        let theme = null;
+        try {
+          theme = localStorage.getItem('menetrendabra.theme');
+        } catch {}
+        theme ??= matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <title>Menetrendábra</title>
   </head>
   <body>

@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { majorStations } from '../src/diagram/major.ts';
 import { fullTimes, onSection, runsFor } from '../src/diagram/runs.ts';
 import { fullWindow, pan, placeLabels, toT, toX, zoom } from '../src/diagram/scale.ts';
+import { edgeOf, lineStyle } from '../src/diagram/colors.ts';
 import { trainName } from '../src/diagram/names.ts';
 import { between } from '../src/map/geometry.ts';
+import { trainRoute } from '../src/map/train.ts';
 import { lineSection, routeSection } from '../src/route/section.ts';
 import type { Line, Network, Path, Train, TrainFile } from '../src/shared/types.ts';
 import { clock, fold, todayInHungary } from '../src/time.ts';
 import { formatView, parseView } from '../src/url.ts';
 
-const train = (t: Train['t'], id = 1): Train => ({ id, label: 'IC 1', to: 'X', c: 0, p: 0, t, d: 0 });
+const train = (t: Train['t'], id = 1): Train => ({ id, label: 'IC 1', to: 'X', c: 0, agency: 'MÁV', p: 0, t, d: 0 });
 const line: Line = { id: '30', ref: '30', name: '', operator: '', stations: [0, 1, 2, 3], km: [0, 10, 20, 40], trains: 1 };
 
 describe('sections', () => {
@@ -81,6 +84,28 @@ describe('trains on a section', () => {
   });
 });
 
+describe('major stations', () => {
+  const link = (a: number, b: number): Network['links'][number] => [a, b, 10, ['30'], 9];
+  const network: Network = {
+    stations: Array.from({ length: 6 }, (_, i) => ({ id: `${i}`, name: '', lon: 0, lat: 0 })),
+    lines: [], links: [link(0, 1), link(1, 2), link(2, 3), link(2, 5), link(3, 4)], ways: [],
+  };
+  const major = (s: number[], c: Train['c'] = 2) => {
+    const file: TrainFile = {
+      paths: [{ s, k: s.map((i) => i * 1000) }], days: ['8'],
+      trains: [{ ...train(s.map((i): [number, number] => [i, i])), c }],
+    };
+    return [...majorStations(network, lineSection(line), runsFor([file], lineSection(line), 0))];
+  };
+  it('are junctions, and where a train starts or ends', () => {
+    expect(major([1, 2, 3, 4])).toEqual([1, 2]);
+    expect(major([0, 1, 2, 3])).toEqual([0, 2, 3]);
+  });
+  it('do not come from replacement buses', () => {
+    expect(major([0, 1, 2, 3], 3)).toEqual([2]);
+  });
+});
+
 describe('scale', () => {
   const plot = { left: 100, top: 20, width: 800, height: 400 };
   it('zooms around the pointer', () => {
@@ -105,16 +130,31 @@ describe('train names', () => {
   it('shows the badges of the printed timetable', () => {
     expect(name('IC 852 TÓPART')).toEqual({ type: 'IC', text: '852 TÓPART' });
     expect(name('Sz 6256')).toEqual({ type: 'Sz', text: '6256' });
+    expect(name('VESz 7810')).toEqual({ type: 'Sz', text: '7810' });
     expect(name('S50')).toEqual({ code: 'S50', text: '' });
     expect(name('1A')).toEqual({ code: '1A', text: '' });
+    expect(name('IR 9601 HELIKON')).toEqual({ type: 'IR', text: '9601 HELIKON' });
+    expect(name('rj 174 HUNGÁRIA')).toEqual({ type: 'rj', text: '174 HUNGÁRIA' });
     expect(name('IR87 AGRIA')).toEqual({ type: 'IR', code: '87', text: 'AGRIA' });
     expect(name('Pótló 9601 HELIKON', 3)).toEqual({ type: 'bus', text: '9601 HELIKON' });
     expect(name('S21', 3)).toEqual({ type: 'bus', code: 'S21', text: '' });
   });
   it('does not guess a type the data leaves out', () => {
-    expect(name('9601 HELIKON')).toEqual({ text: '9601 HELIKON' });
-    expect(name('VESz 7810')).toEqual({ text: 'VESz 7810' });
-    expect(name('31 LATORCA')).toEqual({ text: '31 LATORCA' });
+    expect(name('1204 ADRIA')).toEqual({ text: '1204 ADRIA' });
+  });
+});
+
+describe('train colours', () => {
+  it('uses the colour of the route, or that of the category', () => {
+    expect(lineStyle({ c: 2, color: ['#00a0e3', '#ffffff'] }, false)).toMatchObject({ '--line': '#00a0e3' });
+    expect(lineStyle({ c: 2 }, false)).toEqual({ '--line': 'var(--cat-2)' });
+  });
+  it('gives an edge only to colours the page would swallow', () => {
+    const edged = (dark: boolean) =>
+      ['#ffff00', '#fecc00', '#b0cb1f', '#f5ad0e', '#00a0e3', '#29803c', '#000000'].filter((c) => edgeOf([c, '#fecc00'], dark));
+    expect(edged(false)).toEqual(['#ffff00', '#fecc00', '#b0cb1f', '#f5ad0e']);
+    expect(edged(true)).toEqual(['#000000']);
+    expect(edgeOf(['#000000', '#fecc00'], true)).toBe('#fecc00');
   });
 });
 
@@ -123,6 +163,30 @@ describe('details', () => {
     const track: [number, number][] = [[19, 47], [19.1, 47], [19.2, 47]];
     const cut = between(track, [19.15, 47], [19.05, 47]);
     expect(cut.map((p) => +p[0].toFixed(3))).toEqual([19.15, 19.1, 19.05]);
+  });
+  it('follows a train along the tracks of several lines', () => {
+    const at = (id: string, lon: number, lat = 47) => ({ id, name: id, lon, lat });
+    const network: Network = {
+      stations: [at('A', 19), at('B', 19.2), at('C', 19.4), at('D', 19.4, 47.2)],
+      lines: [
+        { ...line, id: 'x', stations: [0, 1, 2], km: [0, 10, 20] },
+        { ...line, id: 'y', stations: [2, 3], km: [0, 20] },
+      ],
+      links: [[0, 1, 10, ['x'], 9], [1, 2, 10, ['x'], 9], [2, 3, 20, ['y'], 9]],
+      ways: [],
+    };
+    const track = (id: string, coordinates: [number, number][]) =>
+      ({ type: 'Feature' as const, properties: { id, ref: id, name: '' }, geometry: { type: 'LineString' as const, coordinates } });
+    const shapes = {
+      type: 'FeatureCollection' as const,
+      features: [track('x', [[19, 47], [19.2, 47], [19.4, 47]]), track('y', [[19.4, 47], [19.5, 47.1], [19.4, 47.2]])],
+    };
+    const path: Path = { s: [0, 1, 2, 3], k: [0, 1000, 2000, 4000] };
+    const run = { key: '', train: train([[0, 0], 0, [20, 20], [40, 40]]), path, offset: 0, pieces: [], direction: 1 as const };
+    const route = trainRoute(run, network, shapes);
+    // Over the bend of the second line, not straight from C to D
+    expect(route.line).toContainEqual([19.5, 47.1]);
+    expect(route.stops).toEqual([{ station: 0, end: true }, { station: 2, end: false }, { station: 3, end: true }]);
   });
   it('round-trips the URL', () => {
     for (const hash of ['#line=30&from=12&to=34&date=2027-01-02', '#route=1,2,3&lang=en', '#']) {
