@@ -77,3 +77,4 @@ The data build stops if the feed does not cover today, if there are too few trai
 
 - `data/osm/` is derived from OpenStreetMap, © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/). The credit on the site has to stay.
 - The timetable and the badges belong to MÁV.
+- The typeface is [Public Sans](https://public-sans.digital.gov/), under the SIL Open Font License 1.1.

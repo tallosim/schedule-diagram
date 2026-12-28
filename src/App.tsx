@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Base } from './data.ts';
 import { useBase, useClock, useDark, useView } from './hooks.ts';
+import { Icon } from './Icon.tsx';
 import { TextContext, texts, useTexts } from './i18n/index.ts';
 import { sectionGeometry } from './map/geometry.ts';
 import { type MapPopup, MapView } from './map/MapView.tsx';
@@ -55,6 +56,7 @@ function Main({ base, view, update }: MainProps) {
   const dark = useDark();
   const { today, minutes } = useClock();
   const side = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLElement>(null);
   const split = useSplit();
   const [popup, setPopup] = useState<(Omit<MapPopup, 'x' | 'y'> & { x?: number; y?: number }) | null>(null);
   const [focus, setFocus] = useState<{ station: number } | null>(null);
@@ -141,8 +143,11 @@ function Main({ base, view, update }: MainProps) {
     // Without a line or route the map fills the window, with the search on top of it
     <div className={section ? 'app open' : 'app'} style={split.style}>
       <div className="side" ref={side}>
-        <header className="top">
-          <h1>{t.title}</h1>
+        <header className="top" ref={top}>
+          <h1>
+            <img src="./icon.svg" alt="" width="24" height="24" />
+            {t.title}
+          </h1>
           <button
             type="button"
             className="lang"
@@ -182,7 +187,7 @@ function Main({ base, view, update }: MainProps) {
                         aria-label={`${t.remove}: ${p === null ? t.via : name(p)}`}
                         onClick={() => update({ route: view.route.filter((_, j) => j !== i) })}
                       >
-                        ×
+                        <Icon name="close" />
                       </button>
                     )}
                   </div>
@@ -190,14 +195,16 @@ function Main({ base, view, update }: MainProps) {
               })}
               <div className="group">
                 <button type="button" onClick={() => update({ route: view.route.toReversed() })}>
-                  ⇅ {t.swap}
+                  <Icon name="swap" />
+                  {t.swap}
                 </button>
                 <button
                   type="button"
                   disabled={points.some((p) => p === null)}
                   onClick={() => update({ route: [...view.route.slice(0, -1), '', view.route.at(-1)!] })}
                 >
-                  + {t.via}
+                  <Icon name="plus" />
+                  {t.via}
                 </button>
               </div>
             </div>
@@ -218,6 +225,10 @@ function Main({ base, view, update }: MainProps) {
             selected={geometry}
             marked={marked}
             focus={focus}
+            covered={() => {
+              const [card, area] = [top.current!, side.current!].map((e) => e.getBoundingClientRect());
+              return getComputedStyle(top.current!).position === 'absolute' ? card.bottom - area.top : 0;
+            }}
             onMove={() => setPopup(null)}
             onPick={(p) => {
               if (p.station !== undefined) setPopup(p);
@@ -244,7 +255,7 @@ function Main({ base, view, update }: MainProps) {
               <header>
                 <strong>{popup.station === undefined ? t.severalLines : name(popup.station)}</strong>
                 <button type="button" className="icon" aria-label={t.close} onClick={() => setPopup(null)}>
-                  ×
+                  <Icon name="close" />
                 </button>
               </header>
               {popup.station !== undefined && (

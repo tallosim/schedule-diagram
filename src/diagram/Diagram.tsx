@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '../Icon.tsx';
 import { useTexts } from '../i18n/index.ts';
 import type { Section } from '../route/section.ts';
 import type { Station } from '../shared/types.ts';
 import { clock } from '../time.ts';
-import { draw, readTheme } from './draw.ts';
+import { draw, FONT_FAMILY, readTheme } from './draw.ts';
 import type { Point, Run } from './runs.ts';
 import { TrainName } from './TrainName.tsx';
 import { fullWindow, pan, placeLabels, type Plot, timeSteps, toK, toT, toX, toY, zoom } from './scale.ts';
@@ -17,6 +18,12 @@ interface Props {
   dark: boolean;
   selected: string | null;
   onSelect: (key: string | null) => void;
+}
+
+const ruler = document.createElement('canvas').getContext('2d')!;
+function labelWidth(text: string): number {
+  ruler.font = `12px ${FONT_FAMILY}`;
+  return ruler.measureText(text).width;
 }
 
 interface Hover {
@@ -74,15 +81,27 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
     return () => observer.disconnect();
   }, []);
 
+  // The canvas and the measured labels have to wait for the web font.
+  const [fontReady, setFontReady] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    document.fonts.ready.then(() => gone || setFontReady(true));
+    return () => {
+      gone = true;
+    };
+  }, []);
+
   const names = useMemo(() => section.stations.map((s) => stations[s].name), [section, stations]);
   const narrow = size.width < 560;
-  const longest = Math.max(...names.map((n) => n.length));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const widths = useMemo(() => names.map(labelWidth), [names, fontReady]);
+  const longest = Math.max(...widths);
   // The km column stands between the names and the plot, clear of the first time label,
   // which is centred on the plot's edge.
   const kmGap = 24;
-  const kmWidth = t.km(length).length * 6.4 + 10 + kmGap - 8;
+  const kmWidth = labelWidth(t.km(length)) + 20 + kmGap - 8;
   const plot: Plot = useMemo(() => {
-    const left = Math.min(narrow ? 104 : 190, longest * 6.4 + 18) + kmWidth;
+    const left = Math.min(narrow ? 104 : 190, longest + 20) + kmWidth;
     return { left, top: 26, width: Math.max(50, size.width - left - 10), height: Math.max(50, size.height - 34) };
   }, [size, narrow, longest, kmWidth]);
 
@@ -122,7 +141,7 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
       now,
       theme: readTheme(c),
     });
-  }, [size, win, plot, runs, section, labelled, hover, selected, now, dark]);
+  }, [size, win, plot, runs, section, labelled, hover, selected, now, dark, fontReady]);
 
   const find = useCallback(
     (x: number, y: number, reach: number): Hover | null => {
@@ -168,7 +187,13 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
   const [major] = timeSteps(pxPerMinute);
   const ticks: number[] = [];
   for (let m = Math.ceil(win.t0 / major) * major; m <= win.t1; m += major) ticks.push(m);
-  const maxChars = Math.floor((plot.left - kmWidth - 14) / 6.2);
+  const room = plot.left - kmWidth - 16;
+  const fitted = (i: number) =>
+    widths[i] <= room + 1 ? names[i] : `${names[i].slice(0, Math.floor((names[i].length * room) / widths[i]) - 1)}…`;
+  const nowText = now !== null && now >= win.t0 && now <= win.t1 ? `${t.now} ${clock(now)}` : null;
+  const nowWidth = nowText ? labelWidth(nowText) + 14 : 0;
+  // Centred on its line, but never over the edge
+  const nowX = nowText ? Math.min(Math.max(toX(win, plot, now!), plot.left), size.width - nowWidth / 2 - 2) : 0;
 
   return (
     <div
@@ -232,7 +257,7 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
     >
       <canvas ref={canvas} />
       <svg width={size.width} height={size.height} aria-hidden>
-        {ticks.map((m) => (
+        {ticks.filter((m) => !nowText || Math.abs(toX(win, plot, m) - nowX) > nowWidth / 2 + 20).map((m) => (
           <text key={m} x={toX(win, plot, m)} y={16} textAnchor={toX(win, plot, m) > size.width - 20 ? 'end' : 'middle'} dx={toX(win, plot, m) > size.width - 20 ? size.width - 2 - toX(win, plot, m) : 0} className="tick">
             {m === 1440 ? '24:00' : clock(m)}
           </text>
@@ -241,7 +266,7 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
           km
         </text>
         {names.map(
-          (n, i) =>
+          (_, i) =>
             visible[i] &&
             labelled.has(i) && (
               <g key={section.stations[i]}>
@@ -251,7 +276,7 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
                   textAnchor="end"
                   className={hover && (hover.from.at === i || hover.to.at === i) ? 'station on' : 'station'}
                 >
-                  {n.length > maxChars ? `${n.slice(0, maxChars - 1)}…` : n}
+                  {fitted(i)}
                 </text>
                 <text x={plot.left - kmGap} y={ys[i] + 4} textAnchor="end" className="distance">
                   {t.km(section.km[i])}
@@ -259,37 +284,45 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
               </g>
             ),
         )}
-        {now !== null && now >= win.t0 && now <= win.t1 && (
-          <text x={toX(win, plot, now) + 4} y={plot.top + 1} className="now">
-            {t.now}
-          </text>
+        {nowText && (
+          <g className="now">
+            <rect x={nowX - nowWidth / 2} y={2} width={nowWidth} height={20} rx={5} />
+            <text x={nowX} y={16} textAnchor="middle">
+              {nowText}
+            </text>
+          </g>
         )}
       </svg>
       {hover && !moved.current && (
         <div
           className="tip"
           style={{
-            left: Math.min(hover.x + 14, size.width - 230),
-            top: hover.y > size.height - 110 ? hover.y - 96 : hover.y + 14,
+            left: Math.max(4, Math.min(hover.x + 14, size.width - 306)),
+            // Above the pointer near the bottom edge
+            ...(hover.y > size.height - 140
+              ? { top: hover.y - 14, transform: 'translateY(-100%)' }
+              : { top: hover.y + 14 }),
           }}
         >
           <strong>
             <i className={`key c${hover.run.train.c}`} />
             <TrainName train={hover.run.train} />
           </strong>
-          <span>→ {hover.run.train.to}</span>
+          <span className="journey">
+            {stations[hover.run.path.s[hover.run.train.t.findIndex((s) => s !== 0)]].name} → {hover.run.train.to}
+          </span>
           <span>{where(hover, names, t)}</span>
         </div>
       )}
       <div className="zoom">
         <button type="button" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomAt(...middle, 0.6, 1)}>
-          +
+          <Icon name="plus" />
         </button>
         <button type="button" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomAt(...middle, 1.6, 1)}>
-          −
+          <Icon name="minus" />
         </button>
         <button type="button" aria-label={t.reset} title={t.reset} onClick={() => setWin(fullWindow(length))}>
-          ⤢
+          <Icon name="expand" />
         </button>
       </div>
     </div>

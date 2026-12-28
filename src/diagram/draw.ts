@@ -40,7 +40,9 @@ interface Scene {
   theme: Theme;
 }
 
-const FONT = '11px system-ui, sans-serif';
+/** As in the stylesheet; a canvas does not inherit it */
+export const FONT_FAMILY = "'Public Sans Variable', system-ui, sans-serif";
+const FONT = `500 11px ${FONT_FAMILY}`;
 
 export function draw(ctx: CanvasRenderingContext2D, scene: Scene) {
   const { runs, window: w, plot: p, km, theme } = scene;
