@@ -77,10 +77,14 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
   const names = useMemo(() => section.stations.map((s) => stations[s].name), [section, stations]);
   const narrow = size.width < 560;
   const longest = Math.max(...names.map((n) => n.length));
+  // The km column stands between the names and the plot, clear of the first time label,
+  // which is centred on the plot's edge.
+  const kmGap = 24;
+  const kmWidth = t.km(length).length * 6.4 + 10 + kmGap - 8;
   const plot: Plot = useMemo(() => {
-    const left = Math.min(narrow ? 104 : 190, longest * 6.4 + 18);
+    const left = Math.min(narrow ? 104 : 190, longest * 6.4 + 18) + kmWidth;
     return { left, top: 26, width: Math.max(50, size.width - left - 10), height: Math.max(50, size.height - 34) };
-  }, [size, narrow, longest]);
+  }, [size, narrow, longest, kmWidth]);
 
   const importance = useMemo(() => {
     const stops = section.stations.map(() => 0);
@@ -164,7 +168,7 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
   const [major] = timeSteps(pxPerMinute);
   const ticks: number[] = [];
   for (let m = Math.ceil(win.t0 / major) * major; m <= win.t1; m += major) ticks.push(m);
-  const maxChars = Math.floor((plot.left - 14) / 6.2);
+  const maxChars = Math.floor((plot.left - kmWidth - 14) / 6.2);
 
   return (
     <div
@@ -233,19 +237,26 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
             {m === 1440 ? '24:00' : clock(m)}
           </text>
         ))}
+        <text x={plot.left - kmGap} y={16} textAnchor="end">
+          km
+        </text>
         {names.map(
           (n, i) =>
             visible[i] &&
             labelled.has(i) && (
-              <text
-                key={section.stations[i]}
-                x={plot.left - 8}
-                y={ys[i] + 4}
-                textAnchor="end"
-                className={hover && (hover.from.at === i || hover.to.at === i) ? 'station on' : 'station'}
-              >
-                {n.length > maxChars ? `${n.slice(0, maxChars - 1)}…` : n}
-              </text>
+              <g key={section.stations[i]}>
+                <text
+                  x={plot.left - 8 - kmWidth}
+                  y={ys[i] + 4}
+                  textAnchor="end"
+                  className={hover && (hover.from.at === i || hover.to.at === i) ? 'station on' : 'station'}
+                >
+                  {n.length > maxChars ? `${n.slice(0, maxChars - 1)}…` : n}
+                </text>
+                <text x={plot.left - kmGap} y={ys[i] + 4} textAnchor="end" className="distance">
+                  {t.km(section.km[i])}
+                </text>
+              </g>
             ),
         )}
         {now !== null && now >= win.t0 && now <= win.t1 && (

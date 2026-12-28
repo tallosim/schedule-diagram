@@ -156,7 +156,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .diagram > canvas, .diagram > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .diagram > svg { pointer-events: none; }
 .diagram text { fill: var(--muted); font-size: 12px; }
-.diagram .tick { font-variant-numeric: tabular-nums; }
+.diagram .tick, .diagram .distance { font-variant-numeric: tabular-nums; }
 .diagram .station { fill: var(--text); }
 .diagram .station.on { text-decoration: underline; }
 .diagram .now { fill: var(--accent); font-size: 11px; }
