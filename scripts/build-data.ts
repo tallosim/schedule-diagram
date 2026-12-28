@@ -2,7 +2,7 @@
  * Turns the GTFS feed and the OpenStreetMap snapshot into the static files the app loads.
  * Usage: node scripts/build-data.ts [path to gtfsMavMenetrend.zip]
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dayNumber, isoDay, toMask } from '../src/shared/days.ts';
 import type { Link, Meta, Network, Path, Train, TrainFile } from '../src/shared/types.ts';
 import { distance, simplify } from './lib/geo.ts';
@@ -10,6 +10,7 @@ import { Graph } from './lib/graph.ts';
 import { readFeed } from './lib/gtfs.ts';
 import { buildLines, cleanName, completeLine, finishLine, pairKey as pair, type BuiltLine } from './lib/lines.ts';
 import type { LonLat, OsmSnapshot } from './lib/osm.ts';
+import { type Listed, timetablesOf } from './lib/timetables.ts';
 import { aliases, buildTrains } from './lib/trains.ts';
 import { addTypes, type TypeTables } from './lib/types.ts';
 import { problems } from './lib/validate.ts';
@@ -252,6 +253,16 @@ for (const [key, runs] of [...wayRuns].sort((a, b) => b[1] - a[1])) {
   ways.push([runs, way]);
 }
 
+// Links to the printed timetables are an extra: without the list the site only lacks them.
+const LIST = 'data/gtfs/timetables.json';
+const listed: Listed[] = existsSync(LIST) ? JSON.parse(readFileSync(LIST, 'utf8')) : [];
+if (!listed.length) console.warn(`No ${LIST}: no links to the printed timetables`);
+const known = new Set(lines.map((l) => l.ref.toLowerCase()));
+for (const line of lines) {
+  const timetables = timetablesOf(line.ref, listed, known);
+  if (timetables.length) line.timetables = timetables;
+}
+
 const network: Network = {
   stations: stationIds.map((id) => {
     const s = feed.stops.get(id)!;
@@ -260,6 +271,7 @@ const network: Network = {
   lines: lines.map(({ relation: _r, geometry: _g, ...line }) => line),
   links,
   ways,
+  book: listed.filter((l) => !l.refs.length).map(({ refs: _, ...book }) => book),
 };
 write('network.json', network);
 
