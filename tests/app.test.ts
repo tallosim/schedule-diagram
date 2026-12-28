@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fullTimes, onSection, runsFor } from '../src/diagram/runs.ts';
 import { fullWindow, pan, placeLabels, toT, toX, zoom } from '../src/diagram/scale.ts';
+import { edgeOf, lineStyle } from '../src/diagram/colors.ts';
 import { trainName } from '../src/diagram/names.ts';
 import { between } from '../src/map/geometry.ts';
 import { lineSection, routeSection } from '../src/route/section.ts';
@@ -8,7 +9,7 @@ import type { Line, Network, Path, Train, TrainFile } from '../src/shared/types.
 import { clock, fold, todayInHungary } from '../src/time.ts';
 import { formatView, parseView } from '../src/url.ts';
 
-const train = (t: Train['t'], id = 1): Train => ({ id, label: 'IC 1', to: 'X', c: 0, p: 0, t, d: 0 });
+const train = (t: Train['t'], id = 1): Train => ({ id, label: 'IC 1', to: 'X', c: 0, agency: 'MÁV', p: 0, t, d: 0 });
 const line: Line = { id: '30', ref: '30', name: '', operator: '', stations: [0, 1, 2, 3], km: [0, 10, 20, 40], trains: 1 };
 
 describe('sections', () => {
@@ -105,16 +106,31 @@ describe('train names', () => {
   it('shows the badges of the printed timetable', () => {
     expect(name('IC 852 TÓPART')).toEqual({ type: 'IC', text: '852 TÓPART' });
     expect(name('Sz 6256')).toEqual({ type: 'Sz', text: '6256' });
+    expect(name('VESz 7810')).toEqual({ type: 'Sz', text: '7810' });
     expect(name('S50')).toEqual({ code: 'S50', text: '' });
     expect(name('1A')).toEqual({ code: '1A', text: '' });
+    expect(name('IR 9601 HELIKON')).toEqual({ type: 'IR', text: '9601 HELIKON' });
+    expect(name('rj 174 HUNGÁRIA')).toEqual({ type: 'rj', text: '174 HUNGÁRIA' });
     expect(name('IR87 AGRIA')).toEqual({ type: 'IR', code: '87', text: 'AGRIA' });
     expect(name('Pótló 9601 HELIKON', 3)).toEqual({ type: 'bus', text: '9601 HELIKON' });
     expect(name('S21', 3)).toEqual({ type: 'bus', code: 'S21', text: '' });
   });
   it('does not guess a type the data leaves out', () => {
-    expect(name('9601 HELIKON')).toEqual({ text: '9601 HELIKON' });
-    expect(name('VESz 7810')).toEqual({ text: 'VESz 7810' });
-    expect(name('31 LATORCA')).toEqual({ text: '31 LATORCA' });
+    expect(name('1204 ADRIA')).toEqual({ text: '1204 ADRIA' });
+  });
+});
+
+describe('train colours', () => {
+  it('uses the colour of the route, or that of the category', () => {
+    expect(lineStyle({ c: 2, color: ['#00a0e3', '#ffffff'] }, false)).toMatchObject({ '--line': '#00a0e3' });
+    expect(lineStyle({ c: 2 }, false)).toEqual({ '--line': 'var(--cat-2)' });
+  });
+  it('gives an edge only to colours the page would swallow', () => {
+    const edged = (dark: boolean) =>
+      ['#ffff00', '#fecc00', '#b0cb1f', '#f5ad0e', '#00a0e3', '#29803c', '#000000'].filter((c) => edgeOf([c, '#fecc00'], dark));
+    expect(edged(false)).toEqual(['#ffff00', '#fecc00', '#b0cb1f', '#f5ad0e']);
+    expect(edged(true)).toEqual(['#000000']);
+    expect(edgeOf(['#000000', '#fecc00'], true)).toBe('#fecc00');
   });
 });
 

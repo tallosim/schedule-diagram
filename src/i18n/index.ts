@@ -42,7 +42,7 @@ const hu = {
   categories: ['Távolsági', 'Gyorsított', 'Személy', 'Pótlóbusz'],
   trainTypes: 'Vonatfajták',
   types: {
-    rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Expresszvonat',
+    rj: 'Railjet', rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Expresszvonat',
     Gy: 'Gyorsvonat', S: 'Sebesvonat', Sz: 'Személyvonat', IR: 'InterRégió', bus: 'Vonatpótló autóbusz',
   },
   diagram: 'Ábra',
@@ -56,6 +56,7 @@ const hu = {
   noTrains: 'Ezen a napon a beállított szűrőkkel nincs vonat ezen a szakaszon.',
   train: 'Vonat',
   destination: 'Célállomás',
+  agency: 'Vasúttársaság',
   arrival: 'Érk.',
   departure: 'Ind.',
   between: (a: string, b: string) => `${a} és ${b} között`,
@@ -118,7 +119,7 @@ const en: typeof hu = {
   categories: ['Long-distance', 'Fast regional', 'Stopping', 'Replacement bus'],
   trainTypes: 'Train types',
   types: {
-    rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Express train',
+    rj: 'Railjet', rjx: 'Railjet xpress', EC: 'EuroCity', EN: 'EuroNight', ER: 'EuRegio', IC: 'InterCity', Ex: 'Express train',
     Gy: 'Fast train', S: 'Semi-fast train', Sz: 'Stopping train', IR: 'InterRégió', bus: 'Rail replacement bus',
   },
   diagram: 'Diagram',
@@ -132,6 +133,7 @@ const en: typeof hu = {
   noTrains: 'No trains run on this section on this day with these filters.',
   train: 'Train',
   destination: 'Destination',
+  agency: 'Operator',
   arrival: 'Arr.',
   departure: 'Dep.',
   between: (a, b) => `between ${a} and ${b}`,

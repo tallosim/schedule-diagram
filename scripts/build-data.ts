@@ -11,6 +11,7 @@ import { readFeed } from './lib/gtfs.ts';
 import { buildLines, cleanName, completeLine, finishLine, pairKey as pair, type BuiltLine } from './lib/lines.ts';
 import type { LonLat, OsmSnapshot } from './lib/osm.ts';
 import { aliases, buildTrains } from './lib/trains.ts';
+import { addTypes, type TypeTables } from './lib/types.ts';
 import { problems } from './lib/validate.ts';
 
 const OUT = 'public/data';
@@ -21,11 +22,17 @@ const zip = process.argv[2] ?? process.env.GTFS_FILE ?? 'data/gtfs/gtfsMavMenetr
 const overrides = JSON.parse(readFileSync('data/overrides.json', 'utf8')) as {
   excludeRelations: Record<string, string>;
   avoidRelations: Record<string, string>;
+  /** By type, the names of its trains and how we know: for days before the printed timetable */
+  trainTypes: Record<string, Record<string, string>>;
 };
 const osm = JSON.parse(readFileSync('data/osm/network.json', 'utf8')) as OsmSnapshot;
 osm.lines = osm.lines.filter((l) => !(l.id in overrides.excludeRelations));
 
 const feed = readFeed(zip);
+const types = new Map(
+  Object.entries(overrides.trainTypes).flatMap(([type, names]) => Object.keys(names).map((name) => [name, type])),
+);
+addTypes(feed, JSON.parse(readFileSync('data/train-types.json', 'utf8')) as TypeTables, types);
 const alias = aliases(feed);
 const stopName = (id: string) => feed.stops.get(id)!.name;
 const graph = new Graph(
@@ -180,6 +187,8 @@ function trainFile(list: number[]): TrainFile {
       label: t.label,
       to: t.to,
       c: t.c,
+      agency: t.agency,
+      ...(t.color ? { color: t.color } : {}),
       p: intern(path, `${path.s}|${path.k}`, pathIds, paths),
       t: t.t,
       ...(t.r.length ? { r: t.r } : {}),

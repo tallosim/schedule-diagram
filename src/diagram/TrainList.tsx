@@ -2,19 +2,21 @@ import { useTexts } from '../i18n/index.ts';
 import type { Section } from '../route/section.ts';
 import type { Station } from '../shared/types.ts';
 import { clock } from '../time.ts';
+import { Key } from './Key.tsx';
 import type { Run } from './runs.ts';
-import { TrainName } from './TrainName.tsx';
+import { Agency, TrainName } from './TrainName.tsx';
 
 interface Props {
   runs: Run[];
   section: Section;
   stations: Station[];
+  dark: boolean;
   selected: string | null;
   onSelect: (key: string) => void;
 }
 
 /** The diagram's data as a table: when each train enters and leaves the section. */
-export function TrainList({ runs, section, stations, selected, onSelect }: Props) {
+export function TrainList({ runs, section, stations, dark, selected, onSelect }: Props) {
   const t = useTexts();
   const name = (at: number) => stations[section.stations[at]].name;
   return (
@@ -26,6 +28,7 @@ export function TrainList({ runs, section, stations, selected, onSelect }: Props
             <th scope="col">{t.departure}</th>
             <th scope="col">{t.arrival}</th>
             <th scope="col">{t.destination}</th>
+            <th scope="col">{t.agency}</th>
           </tr>
         </thead>
         <tbody>
@@ -37,7 +40,7 @@ export function TrainList({ runs, section, stations, selected, onSelect }: Props
               <tr key={r.key} aria-selected={r.key === selected}>
                 <th scope="row">
                   <button type="button" onClick={() => onSelect(r.key)}>
-                    <i className={`key c${r.train.c}`} />
+                    <Key train={r.train} dark={dark} />
                     <TrainName train={r.train} />
                   </button>
                 </th>
@@ -48,6 +51,9 @@ export function TrainList({ runs, section, stations, selected, onSelect }: Props
                   <b>{clock(last.arr)}</b> {name(last.at)}
                 </td>
                 <td>{r.train.to}</td>
+                <td>
+                  <Agency train={r.train} />
+                </td>
               </tr>
             );
           })}

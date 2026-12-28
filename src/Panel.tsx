@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Base } from './data.ts';
 import { Diagram } from './diagram/Diagram.tsx';
+import { Key } from './diagram/Key.tsx';
 import { type Run, runsFor } from './diagram/runs.ts';
 import { TrainDetails } from './diagram/TrainDetails.tsx';
 import { TrainList } from './diagram/TrainList.tsx';
@@ -9,7 +10,7 @@ import { Icon } from './Icon.tsx';
 import { useTexts } from './i18n/index.ts';
 import type { Section } from './route/section.ts';
 import { addDays, dayNumber } from './shared/days.ts';
-import { BUS, type Line } from './shared/types.ts';
+import { BUS, type Category, type Line, type Train } from './shared/types.ts';
 import type { Split } from './Splitter.tsx';
 
 interface Props {
@@ -52,7 +53,24 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
   );
   const runs = useMemo(() => oneWay.filter((r) => !hidden.includes(r.train.c)), [oneWay, hidden]);
   const run = runs.find((r) => r.key === selected) ?? null;
-  const counts = [0, 1, 2, 3].map((c) => oneWay.filter((r) => r.train.c === c).length);
+  const categories = useMemo(
+    () =>
+      ([0, 1, 2, 3] as Category[]).map((c) => {
+        const trains = oneWay.map((r) => r.train).filter((train) => train.c === c);
+        // One key for each colour, the most frequent first
+        const colors = new Map<string | undefined, { train: Train; n: number }>();
+        for (const train of trains) {
+          const same = colors.get(train.color?.[0]);
+          if (same) same.n++;
+          else colors.set(train.color?.[0], { train, n: 1 });
+        }
+        const keys: Pick<Train, 'c' | 'color'>[] = [...colors.values()]
+          .sort((a, b) => b.n - a.n)
+          .map(({ train }) => train);
+        return { c, count: trains.length, keys: keys.length ? keys : [{ c }] };
+      }),
+    [oneWay],
+  );
 
   const name = (i: number) => network.stations[i].name;
   const [first, last] = [section.stations[0], section.stations.at(-1)!];
@@ -161,16 +179,18 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
           )}
         </div>
         <div className="types" role="group" aria-label={t.trainTypes}>
-          {t.categories.map((label, c) => (
+          {categories.map(({ c, count, keys }) => (
             <button
-              key={label}
+              key={c}
               type="button"
               aria-pressed={!hidden.includes(c)}
-              disabled={counts[c] === 0}
+              disabled={count === 0}
               onClick={() => setHidden((h) => (h.includes(c) ? h.filter((x) => x !== c) : [...h, c]))}
             >
-              <i className={`key c${c}`} />
-              {label} <small>{counts[c]}</small>
+              {keys.map((train) => (
+                <Key key={train.color?.[0] ?? ''} train={train} dark={dark} />
+              ))}
+              {t.categories[c]} <small>{count}</small>
             </button>
           ))}
         </div>
@@ -182,6 +202,7 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             runs={runs}
             section={section}
             stations={network.stations}
+            dark={dark}
             selected={selected}
             onSelect={setSelected}
           />
@@ -203,6 +224,7 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             run={run}
             section={section}
             stations={network.stations}
+            dark={dark}
             split={split}
             onClose={() => setSelected(null)}
           />

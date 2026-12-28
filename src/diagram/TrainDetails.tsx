@@ -2,35 +2,44 @@ import { useRef } from 'react';
 import { Icon } from '../Icon.tsx';
 import { useTexts } from '../i18n/index.ts';
 import type { Section } from '../route/section.ts';
-import type { Station } from '../shared/types.ts';
+import { BUS, type Station } from '../shared/types.ts';
 import { type Split, Splitter } from '../Splitter.tsx';
 import { clock } from '../time.ts';
+import { lineStyle } from './colors.ts';
+import { Key } from './Key.tsx';
 import type { Run } from './runs.ts';
-import { SymbolIcon, TrainName } from './TrainName.tsx';
+import { Agency, SymbolIcon, TrainName } from './TrainName.tsx';
 
 interface Props {
   run: Run;
   section: Section;
   stations: Station[];
+  dark: boolean;
   split: Split;
   onClose: () => void;
 }
 
 /** Every stop of one train, also those outside the section. */
-export function TrainDetails({ run, section, stations, split, onClose }: Props) {
+export function TrainDetails({ run, section, stations, dark, split, onClose }: Props) {
   const t = useTexts();
   const pane = useRef<HTMLElement>(null);
   const inside = new Set(section.stations);
   const stops = run.train.t.flatMap((time, i) => (time === 0 ? [] : [{ i, station: run.path.s[i], time }]));
   return (
-    <aside className={`details c${run.train.c}`} ref={pane} aria-label={run.train.label}>
+    <aside
+      className={run.train.c === BUS ? 'details dashed' : 'details'}
+      style={lineStyle(run.train, dark)}
+      ref={pane}
+      aria-label={run.train.label}
+    >
       <Splitter of="details" pane={pane} split={split} />
       <div className="scroll">
         <header>
           <div>
             <h3>
-              <i className="key" />
+              <Key train={run.train} dark={dark} />
               <TrainName train={run.train} />
+              <Agency train={run.train} />
             </h3>
             <p>
               → {run.train.to} · {t.categories[run.train.c]}

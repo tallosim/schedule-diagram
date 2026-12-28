@@ -5,8 +5,9 @@ import type { Section } from '../route/section.ts';
 import type { Station } from '../shared/types.ts';
 import { clock } from '../time.ts';
 import { draw, FONT_FAMILY, readTheme } from './draw.ts';
+import { Key } from './Key.tsx';
 import type { Point, Run } from './runs.ts';
-import { TrainName } from './TrainName.tsx';
+import { Agency, TrainName } from './TrainName.tsx';
 import { fullWindow, pan, placeLabels, type Plot, timeSteps, toK, toT, toX, toY, zoom } from './scale.ts';
 
 interface Props {
@@ -139,7 +140,7 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
       hovered: hover?.run.key ?? null,
       selected,
       now,
-      theme: readTheme(c),
+      theme: readTheme(c, dark),
     });
   }, [size, win, plot, runs, section, labelled, hover, selected, now, dark, fontReady]);
 
@@ -305,8 +306,9 @@ export function Diagram({ name, section, stations, runs, now, dark, selected, on
           }}
         >
           <strong>
-            <i className={`key c${hover.run.train.c}`} />
+            <Key train={hover.run.train} dark={dark} />
             <TrainName train={hover.run.train} />
+            <Agency train={hover.run.train} />
           </strong>
           <span className="journey">
             {stations[hover.run.path.s[hover.run.train.t.findIndex((s) => s !== 0)]].name} → {hover.run.train.to}

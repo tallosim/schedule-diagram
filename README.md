@@ -61,7 +61,9 @@ npm run dev
 | [OpenFreeMap](https://openfreemap.org) | Background map | Live |
 | [MÁV's timetable guide](https://www.mavcsoport.hu/sites/default/files/upload/page/utmutato_es_kozlekedesi_naptar_a_2026-2027._evi_belfoldi_menetrendhez_v1118.pdf) | Train type badges, request stop sign | Fixed |
 
-MÁV's feed does not say which line a train runs on. The build puts every pair of consecutive stops on the OpenStreetMap track network, finds the stations in between, and works out the lines from that. `data/overrides.json` holds the few manual corrections.
+MÁV's feed does not say which line a train runs on. The build puts every pair of consecutive stops on the OpenStreetMap track network, finds the stations in between, and works out the lines from that. `data/overrides.json` holds the few manual corrections
+
+Many trains come without their type: *182 HERNÁD* instead of *IC 182*. `data/train-types.json` adds it by train number, copied from [MÁV's printed timetable](https://www.mavcsoport.hu/sites/default/files/upload/page/2026-2027._evi_belfoldi_vasuti_kozszolgaltatasi_menetrend_v1222.pdf). It is valid until 11 December 2027 and has to be replaced with the next timetable.
 
 The data build stops if the feed does not cover today, if there are too few trains, or if under 98% of the stop pairs can be placed on the tracks. A bad download is then not saved, and the last good site stays online.
 
@@ -70,7 +72,8 @@ The data build stops if the feed does not cover today, if there are too few trai
 - Passenger trains only. The feed has no freight trains, delays or cancellations.
 - Passing times at stations where a train does not stop are estimates, spread by distance.
 - Distances are measured along the track in OpenStreetMap and can differ a little from the official kilometres.
-- Badges appear only where the feed gives the train type. Many trains, such as *9601 HELIKON*, come with a number only.
+- Badges appear only where the feed or the printed timetable gives the train type.
+- S, Z, G, IR85, IR87 and TramTrain routes and replacement buses have the feed's own colours. It gives none for the other trains, all of GYSEV's included, so those are coloured by category.
 - S, Z and G trains have a line code but no train number.
 
 ## Licences

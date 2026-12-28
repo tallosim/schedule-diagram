@@ -2,6 +2,7 @@
  * Train type badges and the request stop sign of the Hungarian timetable, as outlines.
  * Taken from the symbol font in MÁV's guide to the 2026–2027 domestic timetable:
  * https://www.mavcsoport.hu/sites/default/files/upload/page/utmutato_es_kozlekedesi_naptar_a_2026-2027._evi_belfoldi_menetrendhez_v1118.pdf
+ * The rj badge is only in the timetable itself, see data/train-types.json.
  */
 export interface SymbolShape {
   width: number;
@@ -10,6 +11,11 @@ export interface SymbolShape {
 }
 
 export const SYMBOLS = {
+  rj: {
+    width: 199.8,
+    height: 99,
+    path: 'M19.3 0L180.6 0Q191.2 0 197 9.1Q199.8 13.6 199.8 18L199.8 80.9Q199.8 88.3 193.4 94.4Q189.6 97.6 184.9 98.6Q183.2 99 178.7 99L21.2 99Q14 99 10.5 97.1Q4.6 94 1.8 88.1Q0 84.6 0 79L0 20.2Q0 12 4.1 7Q9.9 0 19.3 0M119.3 20.8Q119.3 21.8 123.4 22L134 22Q138.4 22 139.1 20.6Q140.1 15.6 140.7 13.5Q140 12.3 136.9 12.3L125.5 12.3Q121.4 12.3 120.9 14Q120.9 14.3 119.3 20.8M59.3 69.8Q59.3 70.6 62 70.8L75.1 70.8Q78.9 70.8 78.9 69.9Q84.7 46 86.1 40.5Q87.1 38.2 89.4 38.2L103.4 38.2Q106.6 38.2 107.6 29.2Q107 28.1 103.8 28.1L72.5 28.1Q68.5 28.1 68.5 29.2Q65 41.8 59.3 69.8M117.3 30.1L104.9 85.7Q105.7 86.7 108.5 86.7Q118 86.7 124 82.3Q125.8 80.5 125.8 79Q136.1 33.8 137 29.5Q136.1 28.5 132.6 28.5L121.9 28.5Q117.3 28.8 117.3 30.1',
+  },
   rjx: {
     width: 199.8,
     height: 99.0,

@@ -16,7 +16,10 @@
   --badge: #15181c;
   --badge-text: #ffffff;
   --pressed: #e9ebee;
-  --cat-0: #257de0;
+  --focus: #257de0;
+  /* For trains whose route has no colour in the feed. Chosen to stay apart from the feed's own:
+     blue S, lime G, yellow Z, green IR. */
+  --cat-0: #7a4fd0;
   --cat-1: #f47230;
   --cat-2: #00b894;
   --cat-3: #7b8492;
@@ -42,9 +45,10 @@
     --badge: #eceef0;
     --badge-text: #15171a;
     --pressed: #2a2e34;
-    --cat-0: #338ced;
+    --focus: #338ced;
+    --cat-0: #8450dc;
     --cat-1: #e76624;
-    --cat-2: #00a888;
+    --cat-2: #14b08a;
     --cat-3: #8d96a4;
     --shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 32px rgb(0 0 0 / 0.5);
     --lift: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -69,7 +73,7 @@ button, input, select {
 button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 500; cursor: pointer; transition: background-color 0.12s, color 0.12s; }
 button:hover:not(:disabled) { background-color: var(--field-hover); }
 button:disabled { opacity: 0.4; cursor: default; }
-:focus-visible { outline: 2px solid var(--cat-0); outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .plain { background: none; color: var(--muted); }
 .plain:hover:not(:disabled) { color: var(--text); }
 .icon { width: var(--control); padding: 0; flex: none; }
@@ -96,8 +100,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .splitter { position: relative; z-index: 15; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
 .splitter::before { content: ''; position: absolute; inset: 0 -6px; cursor: col-resize; }
 .splitter::after { content: ''; position: absolute; left: -3px; top: calc(50% - 18px); width: 5px; height: 36px; border-radius: 3px; background: var(--muted); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
-.splitter:hover::after, .splitter:active::after, .splitter:focus-visible::after { background: var(--cat-0); }
-.splitter:focus-visible::before { background: color-mix(in srgb, var(--cat-0) 30%, transparent); }
+.splitter:hover::after, .splitter:active::after, .splitter:focus-visible::after { background: var(--focus); }
+.splitter:focus-visible::before { background: color-mix(in srgb, var(--focus) 30%, transparent); }
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
 
 /* Segmented control */
@@ -181,16 +185,17 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .types button[aria-pressed='false']:not(:disabled) { text-decoration: line-through; text-decoration-thickness: 1px; }
 .types button[aria-pressed='false'] .key { opacity: 0.35; }
 .types small { font-size: 12px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
-.c0 { --line: var(--cat-0); }
-.c1 { --line: var(--cat-1); }
-.c2 { --line: var(--cat-2); }
-.c3 { --line: var(--cat-3); --stroke: dashed; }
-.key { display: inline-block; width: 18px; height: 0; border-top: 3px var(--stroke, solid) var(--line); border-radius: 2px; vertical-align: middle; flex: none; }
+.key { width: 18px; height: 6px; overflow: visible; flex: none; }
+.key line { stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+.key .edge { stroke: var(--edge, none); stroke-width: 4.2; }
+.key + .key { margin-left: -3px; }
 
 /* Train type badges, as in MÁV's printed timetable */
 .train-name { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 .symbol { height: 15px; width: auto; flex: none; color: var(--text); }
 .symbol.request { height: 11px; margin-left: 6px; vertical-align: -1px; }
+/* Who runs the train */
+.agency { padding: 0 5px; border: 1px solid var(--muted); border-radius: 3px; color: var(--muted); font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap; }
 .code { min-width: 22px; padding: 0 5px; border-radius: 3px; background: var(--text); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 16px; text-align: center; }
 
 .stage { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -232,14 +237,16 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .details td:first-child { width: 58px; padding-left: 16px; }
 .details td:nth-child(2) { width: 52px; }
 .details td:last-child { position: relative; padding: 5px 16px 5px 30px; }
-.details td:last-child::before { content: ''; position: absolute; left: 11px; top: 0; bottom: 0; border-left: 3px var(--stroke, solid) var(--line); opacity: 0.35; }
+.details td:last-child::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 5px; border: solid var(--edge, transparent); border-width: 0 1px; background: var(--line) padding-box; opacity: 0.35; }
+.details.dashed td:last-child::before { mask: repeating-linear-gradient(#000 0 6px, transparent 6px 10px); }
 .details td:last-child::after { content: ''; position: absolute; left: 6px; top: 9px; box-sizing: border-box; width: 13px; height: 13px; border: 2px solid var(--muted); border-radius: 50%; background: var(--surface); }
 .details tbody tr:first-child td:last-child::before { top: 15px; }
 .details tbody tr:last-child td:last-child::before { bottom: auto; height: 15px; }
 .details .inside td { color: var(--text); }
 .details .inside td:last-child { font-weight: 550; }
-.details .inside td:last-child::before { opacity: 1; }
-.details .inside td:last-child::after { border-color: var(--line); }
+/* Reaches into the next row, or a hairline shows between them */
+.details .inside td:last-child::before { bottom: -1px; opacity: 1; }
+.details .inside td:last-child::after { border-color: var(--edge, var(--line)); }
 
 .list { flex: 1; overflow: auto; }
 .list table { width: 100%; border-collapse: collapse; }

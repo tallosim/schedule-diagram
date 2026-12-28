@@ -13,12 +13,14 @@ export interface TrainName {
 }
 
 const TYPES: Record<string, TrainType> = {
-  rjx: 'rjx', EC: 'EC', EN: 'EN', ER: 'ER', IC: 'IC', Ex: 'Ex', Gy: 'Gy', S: 'S', Sz: 'Sz',
+  // A stopping train like any other
+  VESz: 'Sz',
+  rj: 'rj', rjx: 'rjx', EC: 'EC', EN: 'EN', ER: 'ER', IC: 'IC', IR: 'IR', Ex: 'Ex', Gy: 'Gy', S: 'S', Sz: 'Sz',
 };
 
 /**
  * Splits a train's label into the badges MÁV's timetable shows and the rest. Many trains have only
- * a number, or a type without a badge of its own such as VESz: those stay plain text.
+ * a number, or a type without a badge of its own: those stay plain text.
  */
 export function trainName({ label, c }: Pick<Train, 'label' | 'c'>): TrainName {
   const name: TrainName = { text: label };

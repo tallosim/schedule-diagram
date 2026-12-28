@@ -20,7 +20,10 @@ export interface StopTime {
 
 export interface Trip {
   id: string;
+  /** Name of the agency */
   agency: string;
+  /** Colours of the route: line and text, #rrggbb */
+  color?: [line: string, text: string];
   shortName: string;
   longName: string;
   bus: boolean;
@@ -48,6 +51,13 @@ export const parseTime = (hms: string): number => {
 };
 
 const isoFromGtfs = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+
+/** The colours of a route. Without a line colour there are none, whatever the text colour says. */
+export function routeColors(row: Record<string, string>): [string, string] | undefined {
+  const hex = (value = '') => (/^[0-9a-f]{6}$/i.test(value.trim()) ? `#${value.trim().toLowerCase()}` : undefined);
+  const line = hex(row.route_color);
+  return line === undefined ? undefined : [line, hex(row.route_text_color) ?? '#000000'];
+}
 
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
@@ -102,6 +112,7 @@ export function readFeed(zipPath: string): Feed {
     });
   }
 
+  const agencies = new Map(table('agency.txt').map((a) => [a.agency_id, a.agency_name.trim()]));
   const routes = new Map(table('routes.txt').map((r) => [r.route_id, r]));
   const trips = new Map<string, Trip & { seq: number[] }>();
   for (const t of table('trips.txt')) {
@@ -109,7 +120,8 @@ export function readFeed(zipPath: string): Feed {
     if (!route) throw new Error(`Trip ${t.trip_id} has unknown route ${t.route_id}`);
     trips.set(t.trip_id, {
       id: t.trip_id,
-      agency: route.agency_id,
+      agency: agencies.get(route.agency_id) ?? '',
+      color: routeColors(route),
       shortName: route.route_short_name.trim(),
       longName: route.route_long_name.trim(),
       bus: route.route_type !== '2',
