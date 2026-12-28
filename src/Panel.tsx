@@ -9,6 +9,7 @@ import { useTexts } from './i18n/index.ts';
 import type { Section } from './route/section.ts';
 import { addDays, dayNumber } from './shared/days.ts';
 import { BUS, type Line } from './shared/types.ts';
+import type { Split } from './Splitter.tsx';
 
 interface Props {
   base: Base;
@@ -20,13 +21,15 @@ interface Props {
   today: string;
   minutes: number;
   dark: boolean;
+  split: Split;
   onDate: (date: string | null) => void;
   onTrim: (from: string | null, to: string | null) => void;
+  onClose: () => void;
 }
 
 const NO_RUNS: Run[] = [];
 
-export function Panel({ base, section, title, line, date, today, minutes, dark, onDate, onTrim }: Props) {
+export function Panel({ base, section, title, line, date, today, minutes, dark, split, onDate, onTrim, onClose }: Props) {
   const t = useTexts();
   const { meta, network } = base;
   const [files, retry] = useTrains(section.files);
@@ -62,6 +65,9 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
           {line && <span className="badge big">{line.ref}</span>}
           <h2>{title}</h2>
           <span className="km">{Math.round(section.km.at(-1)!)} km</span>
+          <button type="button" className="icon" aria-label={t.backToMap} title={t.backToMap} onClick={onClose}>
+            ×
+          </button>
         </div>
         {line && (
           <div className="group">
@@ -188,7 +194,13 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
           />
         )}
         {run && (
-          <TrainDetails run={run} section={section} stations={network.stations} onClose={() => setSelected(null)} />
+          <TrainDetails
+            run={run}
+            section={section}
+            stations={network.stations}
+            split={split}
+            onClose={() => setSelected(null)}
+          />
         )}
         {files.state === 'loading' && <p className="notice">{t.loading}</p>}
         {files.state === 'failed' && (

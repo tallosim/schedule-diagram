@@ -159,6 +159,8 @@ export function MapView({ base, dark, selected, marked, focus, onPick, onMove }:
     (map.getSource('selected') as GeoJSONSource).setData(data);
     if (!selected.length) return;
     const bounds = selected.reduce((b, p) => b.extend(p), new LngLatBounds(selected[0], selected[0]));
+    // The map may have just shrunk to make room for the diagram, which it would notice too late.
+    map.resize();
     const padding = Math.min(48, map.getContainer().clientHeight * 0.12);
     map.fitBounds(bounds, { padding, maxZoom: 12, duration: 700 });
   }, [map, selected]);
