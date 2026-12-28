@@ -210,6 +210,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .diagram text { fill: var(--muted); font-size: 12px; }
 .diagram .tick, .diagram .distance, .diagram .now { font-variant-numeric: tabular-nums; }
 .diagram .station { fill: var(--text); }
+.diagram .station.major { font-weight: 700; }
 .diagram .station.on { text-decoration: underline; }
 .diagram .now rect { fill: var(--accent); }
 .diagram .now text { fill: var(--on-accent); font-weight: 600; }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { majorStations } from '../src/diagram/major.ts';
 import { fullTimes, onSection, runsFor } from '../src/diagram/runs.ts';
 import { fullWindow, pan, placeLabels, toT, toX, zoom } from '../src/diagram/scale.ts';
 import { edgeOf, lineStyle } from '../src/diagram/colors.ts';
@@ -79,6 +80,28 @@ describe('trains on a section', () => {
   it('joins a train that is in several files', () => {
     const file: TrainFile = { paths: [path], days: ['8'], trains: [train([[1, 1], [2, 2], [3, 3], [4, 4]])] };
     expect(runsFor([file, structuredClone(file)], section, 0)).toHaveLength(1);
+  });
+});
+
+describe('major stations', () => {
+  const link = (a: number, b: number): Network['links'][number] => [a, b, 10, ['30'], 9];
+  const network: Network = {
+    stations: Array.from({ length: 6 }, (_, i) => ({ id: `${i}`, name: '', lon: 0, lat: 0 })),
+    lines: [], links: [link(0, 1), link(1, 2), link(2, 3), link(2, 5), link(3, 4)], ways: [],
+  };
+  const major = (s: number[], c: Train['c'] = 2) => {
+    const file: TrainFile = {
+      paths: [{ s, k: s.map((i) => i * 1000) }], days: ['8'],
+      trains: [{ ...train(s.map((i): [number, number] => [i, i])), c }],
+    };
+    return [...majorStations(network, lineSection(line), runsFor([file], lineSection(line), 0))];
+  };
+  it('are junctions, and where a train starts or ends', () => {
+    expect(major([1, 2, 3, 4])).toEqual([1, 2]);
+    expect(major([0, 1, 2, 3])).toEqual([0, 2, 3]);
+  });
+  it('do not come from replacement buses', () => {
+    expect(major([0, 1, 2, 3], 3)).toEqual([2]);
   });
 });
 

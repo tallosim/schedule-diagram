@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Base } from './data.ts';
 import { Diagram } from './diagram/Diagram.tsx';
 import { Key } from './diagram/Key.tsx';
+import { majorStations } from './diagram/major.ts';
 import { type Run, runsFor } from './diagram/runs.ts';
 import { TrainDetails } from './diagram/TrainDetails.tsx';
 import { TrainList } from './diagram/TrainList.tsx';
@@ -47,6 +48,8 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
         : NO_RUNS,
     [files, section, date, meta],
   );
+  // From all trains of the day, so that the filters do not change it
+  const major = useMemo(() => majorStations(network, section, all), [network, section, all]);
   const oneWay = useMemo(
     () => (direction ? all.filter((r) => r.direction === direction) : all),
     [all, direction],
@@ -212,6 +215,7 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             name={title}
             section={section}
             stations={network.stations}
+            bold={major}
             runs={runs}
             now={date === today ? minutes : null}
             dark={dark}
