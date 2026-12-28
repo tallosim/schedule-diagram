@@ -237,7 +237,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .details td:first-child { width: 58px; padding-left: 16px; }
 .details td:nth-child(2) { width: 52px; }
 .details td:last-child { position: relative; padding: 5px 16px 5px 30px; }
-.details td:last-child::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 5px; border: solid var(--edge, transparent); border-width: 0 1px; background: var(--line) padding-box; opacity: 0.35; }
+.details td:last-child::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; box-sizing: border-box; width: 5px; border: solid var(--edge, transparent); border-width: 0 1px; background: var(--line) padding-box; opacity: 0.35; }
 .details.dashed td:last-child::before { mask: repeating-linear-gradient(#000 0 6px, transparent 6px 10px); }
 .details td:last-child::after { content: ''; position: absolute; left: 6px; top: 9px; box-sizing: border-box; width: 13px; height: 13px; border: 2px solid var(--muted); border-radius: 50%; background: var(--surface); }
 .details tbody tr:first-child td:last-child::before { top: 15px; }
