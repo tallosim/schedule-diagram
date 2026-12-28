@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --surface: #ffffff;
   --page: #f3f4f5;
   --raised: #ffffff;
@@ -28,31 +28,30 @@
   --control: 34px;
   font: 14px/1.45 'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #15171a;
-    --page: #0e0f11;
-    --raised: #1c1f23;
-    --field: #22252a;
-    --field-hover: #2c3036;
-    --text: #eceef0;
-    --muted: #9ba2ac;
-    --border: #292d33;
-    --grid: #1e2125;
-    --grid-strong: #2e3238;
-    --accent: #ff6b81;
-    --on-accent: #1d0a0e;
-    --badge: #eceef0;
-    --badge-text: #15171a;
-    --pressed: #2a2e34;
-    --focus: #338ced;
-    --cat-0: #8450dc;
-    --cat-1: #e76624;
-    --cat-2: #14b08a;
-    --cat-3: #8d96a4;
-    --shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 32px rgb(0 0 0 / 0.5);
-    --lift: 0 1px 2px rgb(0 0 0 / 0.4);
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #15171a;
+  --page: #0e0f11;
+  --raised: #1c1f23;
+  --field: #22252a;
+  --field-hover: #2c3036;
+  --text: #eceef0;
+  --muted: #9ba2ac;
+  --border: #292d33;
+  --grid: #1e2125;
+  --grid-strong: #2e3238;
+  --accent: #ff6b81;
+  --on-accent: #1d0a0e;
+  --badge: #eceef0;
+  --badge-text: #15171a;
+  --pressed: #2a2e34;
+  --focus: #338ced;
+  --cat-0: #8450dc;
+  --cat-1: #e76624;
+  --cat-2: #14b08a;
+  --cat-3: #8d96a4;
+  --shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 32px rgb(0 0 0 / 0.5);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
 * { box-sizing: border-box; }
@@ -94,7 +93,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 .top h1 img { display: block; }
 .top > .tabs, .top > .search, .top > .route, .top > .intro { grid-column: 1 / -1; }
 .intro { color: var(--muted); font-size: 13px; text-wrap: pretty; }
-.lang { min-height: 28px; margin-right: -6px; padding: 2px 8px; background: none; color: var(--muted); font-size: 13px; }
+.settings { display: flex; margin: -4px -6px -4px 0; }
+.settings button { background: none; color: var(--muted); }
+.settings button:hover:not(:disabled) { color: var(--text); }
+.settings .lang { padding: 2px 8px; font-size: 13px; }
 
 /* The divider takes no room itself: its grip lies over the border between the panes. */
 .splitter { position: relative; z-index: 15; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
@@ -109,9 +111,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .tabs button { flex: 1; min-height: calc(var(--control) - 6px); border-radius: 6px; background: none; color: var(--muted); white-space: nowrap; }
 .tabs button:hover:not(:disabled) { background: none; color: var(--text); }
 .tabs button[aria-pressed='true'] { background: var(--raised); color: var(--text); box-shadow: var(--lift); }
-@media (prefers-color-scheme: dark) {
-  .tabs button[aria-pressed='true'] { background: #3a3f47; }
-}
+:root[data-theme='dark'] .tabs button[aria-pressed='true'] { background: #3a3f47; }
 .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 .search { position: relative; flex: 1; min-width: 0; }
@@ -142,11 +142,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .map .maplibregl-ctrl-group { background: var(--raised); border-radius: 9px; box-shadow: var(--shadow); overflow: hidden; }
 .map .maplibregl-ctrl-group button { width: 34px; height: 34px; border-radius: 0; }
 .map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
-@media (prefers-color-scheme: dark) {
-  .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
-  .map .maplibregl-ctrl.maplibregl-ctrl-attrib { background: rgb(28 31 35 / 0.9); color: var(--muted); }
-  .maplibregl-ctrl-attrib-button { filter: invert(1); }
-}
+:root[data-theme='dark'] .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+:root[data-theme='dark'] .map .maplibregl-ctrl.maplibregl-ctrl-attrib { background: rgb(28 31 35 / 0.9); color: var(--muted); }
+:root[data-theme='dark'] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 .popup { position: absolute; z-index: 10; width: 284px; max-height: calc(50% - 20px); overflow: auto; padding: 12px; background: var(--raised); border-radius: 12px; box-shadow: var(--shadow); transform: translateX(-50%); }
 .popup.centred { left: 50%; top: calc(50% + 14px); }

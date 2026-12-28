@@ -71,18 +71,6 @@ export function useView(): [View, (patch: Partial<View>) => void] {
   return [view, update];
 }
 
-export function useDark(): boolean {
-  const query = '(prefers-color-scheme: dark)';
-  const [dark, setDark] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const media = matchMedia(query);
-    const read = () => setDark(media.matches);
-    media.addEventListener('change', read);
-    return () => media.removeEventListener('change', read);
-  }, []);
-  return dark;
-}
-
 /** Date and time in Hungary, updated twice a minute. */
 export function useClock(): { today: string; minutes: number } {
   const read = () => ({ today: todayInHungary(), minutes: minutesInHungary() });

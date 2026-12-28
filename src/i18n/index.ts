@@ -77,6 +77,8 @@ const hu = {
   credit: (feed: string, osm: string) =>
     [`Menetrend: MÁV GTFS, ${feed}`, `Vonalak: © OpenStreetMap közreműködői (ODbL), ${osm}`],
   switchLang: 'English',
+  lightTheme: 'Világos megjelenés',
+  darkTheme: 'Sötét megjelenés',
 };
 
 const en: typeof hu = {
@@ -154,6 +156,8 @@ const en: typeof hu = {
   credit: (feed, osm) =>
     [`Timetable: MÁV GTFS, ${feed}`, `Lines: © OpenStreetMap contributors (ODbL), ${osm}`],
   switchLang: 'Magyar',
+  lightTheme: 'Light theme',
+  darkTheme: 'Dark theme',
 };
 
 export const texts: Record<Lang, typeof hu> = { hu, en };
