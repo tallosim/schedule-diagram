@@ -5,6 +5,7 @@ import { fullWindow, pan, placeLabels, toT, toX, zoom } from '../src/diagram/sca
 import { edgeOf, lineStyle } from '../src/diagram/colors.ts';
 import { trainName } from '../src/diagram/names.ts';
 import { between } from '../src/map/geometry.ts';
+import { trainRoute } from '../src/map/train.ts';
 import { lineSection, routeSection } from '../src/route/section.ts';
 import type { Line, Network, Path, Train, TrainFile } from '../src/shared/types.ts';
 import { clock, fold, todayInHungary } from '../src/time.ts';
@@ -162,6 +163,30 @@ describe('details', () => {
     const track: [number, number][] = [[19, 47], [19.1, 47], [19.2, 47]];
     const cut = between(track, [19.15, 47], [19.05, 47]);
     expect(cut.map((p) => +p[0].toFixed(3))).toEqual([19.15, 19.1, 19.05]);
+  });
+  it('follows a train along the tracks of several lines', () => {
+    const at = (id: string, lon: number, lat = 47) => ({ id, name: id, lon, lat });
+    const network: Network = {
+      stations: [at('A', 19), at('B', 19.2), at('C', 19.4), at('D', 19.4, 47.2)],
+      lines: [
+        { ...line, id: 'x', stations: [0, 1, 2], km: [0, 10, 20] },
+        { ...line, id: 'y', stations: [2, 3], km: [0, 20] },
+      ],
+      links: [[0, 1, 10, ['x'], 9], [1, 2, 10, ['x'], 9], [2, 3, 20, ['y'], 9]],
+      ways: [],
+    };
+    const track = (id: string, coordinates: [number, number][]) =>
+      ({ type: 'Feature' as const, properties: { id, ref: id, name: '' }, geometry: { type: 'LineString' as const, coordinates } });
+    const shapes = {
+      type: 'FeatureCollection' as const,
+      features: [track('x', [[19, 47], [19.2, 47], [19.4, 47]]), track('y', [[19.4, 47], [19.5, 47.1], [19.4, 47.2]])],
+    };
+    const path: Path = { s: [0, 1, 2, 3], k: [0, 1000, 2000, 4000] };
+    const run = { key: '', train: train([[0, 0], 0, [20, 20], [40, 40]]), path, offset: 0, pieces: [], direction: 1 as const };
+    const route = trainRoute(run, network, shapes);
+    // Over the bend of the second line, not straight from C to D
+    expect(route.line).toContainEqual([19.5, 47.1]);
+    expect(route.stops).toEqual([{ station: 0, end: true }, { station: 2, end: false }, { station: 3, end: true }]);
   });
   it('round-trips the URL', () => {
     for (const hash of ['#line=30&from=12&to=34&date=2027-01-02', '#route=1,2,3&lang=en', '#']) {

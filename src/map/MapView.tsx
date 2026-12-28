@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Base } from '../data.ts';
 import { useTexts } from '../i18n/index.ts';
 import type { LonLat } from '../shared/geo.ts';
+import type { TrainRoute } from './train.ts';
 
 // MapLibre looks for its worker beside its own file, where a bundled build has none.
 setWorkerUrl(workerUrl);
@@ -42,6 +43,8 @@ interface Props {
   dark: boolean;
   /** Geometry of the shown section */
   selected: LonLat[];
+  /** The whole way of one train, drawn over the section */
+  train: TrainRoute | null;
   /** Stations picked as A, via, B */
   marked: { station: number; label: string }[];
   /** Move the map to a station; a new object each time */
@@ -56,7 +59,9 @@ async function background(dark: boolean): Promise<{ style: StyleSpecification; o
   try {
     const res = await fetch(STYLES[dark ? 'dark' : 'light'], { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(String(res.status));
-    return { style: (await res.json()) as StyleSpecification, ok: true };
+    const style = (await res.json()) as StyleSpecification;
+    // No place, road or water names: the only names on the map are the stations'.
+    return { style: { ...style, layers: style.layers.filter((l) => l.type !== 'symbol') }, ok: true };
   } catch {
     // Without tiles the railway lines are still a usable map.
     const paint = { 'background-color': palette(dark).bg };
@@ -73,7 +78,7 @@ const lineString = (coordinates: LonLat[]) => ({
   geometry: { type: 'LineString' as const, coordinates },
 });
 
-export function MapView({ base, dark, selected, marked, focus, covered, onPick, onMove }: Props) {
+export function MapView({ base, dark, selected, train, marked, focus, covered, onPick, onMove }: Props) {
   const t = useTexts();
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
@@ -159,8 +164,27 @@ export function MapView({ base, dark, selected, marked, focus, covered, onPick, 
     if (!map) return;
     const data = { type: 'FeatureCollection' as const, features: selected.length ? [lineString(selected)] : [] };
     (map.getSource('selected') as GeoJSONSource).setData(data);
-    if (!selected.length) return;
-    const bounds = selected.reduce((b, p) => b.extend(p), new LngLatBounds(selected[0], selected[0]));
+    (map.getSource('train') as GeoJSONSource).setData({
+      type: 'FeatureCollection',
+      features: train ? [lineString(train.line)] : [],
+    });
+    (map.getSource('train-stops') as GeoJSONSource).setData({
+      type: 'FeatureCollection',
+      features: (train?.stops ?? []).map(({ station, end }) => {
+        const { name, lon, lat } = base.network.stations[station];
+        return { type: 'Feature', properties: { name, end }, geometry: { type: 'Point', coordinates: [lon, lat] } };
+      }),
+    });
+    if (train) {
+      // Looked up here, because the category's colour changes with the theme, and so does the map
+      const css = getComputedStyle(document.documentElement);
+      const color = train.train.color?.[0] ?? css.getPropertyValue(`--cat-${train.train.c}`).trim();
+      map.setPaintProperty('train', 'line-color', color);
+      map.setPaintProperty('train-stops', 'circle-stroke-color', color);
+    }
+    const shown = train?.line.length ? train.line : selected;
+    if (!shown.length) return;
+    const bounds = shown.reduce((b, p) => b.extend(p), new LngLatBounds(shown[0], shown[0]));
     // The map may have just shrunk to make room for the diagram, which it would notice too late.
     map.resize();
     const height = map.getContainer().clientHeight;
@@ -169,7 +193,7 @@ export function MapView({ base, dark, selected, marked, focus, covered, onPick, 
     const top = Math.min(edge + handlers.current.covered(), height * 0.6);
     const padding = { top, right: edge, bottom: edge, left: edge };
     map.fitBounds(bounds, { padding, maxZoom: 12, duration: 700 });
-  }, [map, selected]);
+  }, [map, selected, train, base]);
 
   useEffect(() => {
     if (!map) return;
@@ -210,6 +234,8 @@ function addLayers(m: MapLibre, base: Base, dark: boolean, glyphs: boolean) {
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   });
   m.addSource('selected', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  m.addSource('train', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  m.addSource('train-stops', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   m.addSource('marked', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   // Bigger stations first, so their labels win when space is short.
   const weight = new Map<number, number>();
@@ -259,6 +285,21 @@ function addLayers(m: MapLibre, base: Base, dark: boolean, glyphs: boolean) {
     layout: round,
     paint: { 'line-color': c.accent, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 6] },
   });
+  // The outline keeps the feed's yellow visible on the light map and its black on the dark one.
+  m.addLayer({
+    id: 'train-edge',
+    type: 'line',
+    source: 'train',
+    layout: round,
+    paint: { 'line-color': c.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 6.5, 12, 9] },
+  });
+  m.addLayer({
+    id: 'train',
+    type: 'line',
+    source: 'train',
+    layout: round,
+    paint: { 'line-color': c.accent, 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 4, 12, 6] },
+  });
   // An invisible wide line makes thin tracks easy to hit, also with a finger.
   m.addLayer({
     id: 'rail-hit',
@@ -294,6 +335,33 @@ function addLayers(m: MapLibre, base: Base, dark: boolean, glyphs: boolean) {
         'symbol-sort-key': ['get', 'rank'],
       },
       paint: { 'text-color': c.text, 'text-halo-color': c.halo, 'text-halo-width': 1.4 },
+    });
+  }
+  m.addLayer({
+    id: 'train-stops',
+    type: 'circle',
+    source: 'train-stops',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, ['case', ['get', 'end'], 4.5, 1.8], 11, ['case', ['get', 'end'], 6.5, 4.5]],
+      'circle-color': c.halo,
+      'circle-stroke-color': c.accent,
+      'circle-stroke-width': ['case', ['get', 'end'], 2.5, 1],
+    },
+  });
+  if (glyphs) {
+    m.addLayer({
+      id: 'train-ends',
+      type: 'symbol',
+      source: 'train-stops',
+      filter: ['get', 'end'],
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 12.5,
+        'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+        'text-radial-offset': 0.8,
+      },
+      paint: { 'text-color': c.text, 'text-halo-color': c.halo, 'text-halo-width': 1.8 },
     });
   }
   m.addLayer({

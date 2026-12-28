@@ -230,6 +230,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; backg
 .details h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 650; }
 .details header .icon { margin-top: -5px; background: none; color: var(--muted); }
 .details p { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.map-route { min-height: 30px; margin-top: 9px; padding: 3px 11px 3px 8px; font-size: 13px; }
+.map-route[aria-pressed='true'] { background: var(--badge); color: var(--badge-text); }
 /* The stops hang on a strip in the colour of the train. */
 .details table { width: 100%; margin: 8px 0 16px; border-collapse: collapse; }
 .details td { padding: 5px 6px; color: var(--muted); font-variant-numeric: tabular-nums; }

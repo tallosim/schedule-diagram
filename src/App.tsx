@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Base } from './data.ts';
 import { Flag } from './Flag.tsx';
+import type { Run } from './diagram/runs.ts';
 import { useBase, useClock, useView } from './hooks.ts';
 import { Icon } from './Icon.tsx';
 import { TextContext, texts, useTexts } from './i18n/index.ts';
 import { sectionGeometry } from './map/geometry.ts';
 import { type MapPopup, MapView } from './map/MapView.tsx';
+import { trainRoute } from './map/train.ts';
 import { Panel } from './Panel.tsx';
 import { lineSection, routeSection, type Section } from './route/section.ts';
 import { type Hit, Search } from './Search.tsx';
@@ -62,6 +64,7 @@ function Main({ base, view, update }: MainProps) {
   const top = useRef<HTMLElement>(null);
   const split = useSplit();
   const [popup, setPopup] = useState<(Omit<MapPopup, 'x' | 'y'> & { x?: number; y?: number }) | null>(null);
+  const [mappedRun, setMappedRun] = useState<Run | null>(null);
   const [focus, setFocus] = useState<{ station: number } | null>(null);
 
   useEffect(() => {
@@ -88,6 +91,7 @@ function Main({ base, view, update }: MainProps) {
     () => (section ? sectionGeometry(section, network, base.shapes) : NOTHING),
     [section, network, base],
   );
+  const train = useMemo(() => mappedRun && trainRoute(mappedRun, network, base.shapes), [mappedRun, network, base]);
   const marked = useMemo(
     () =>
       view.mode === 'route'
@@ -239,6 +243,7 @@ function Main({ base, view, update }: MainProps) {
             base={base}
             dark={dark}
             selected={geometry}
+            train={train}
             marked={marked}
             focus={focus}
             covered={() => {
@@ -322,6 +327,7 @@ function Main({ base, view, update }: MainProps) {
               minutes={minutes}
               dark={dark}
               split={split}
+              onMap={setMappedRun}
               onDate={(d) => update({ date: d })}
               onTrim={(from, to) => update({ from, to })}
               onClose={() => {

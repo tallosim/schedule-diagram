@@ -16,11 +16,14 @@ interface Props {
   stations: Station[];
   dark: boolean;
   split: Split;
+  /** Whether the map shows the whole route */
+  mapped: boolean;
+  onMapped: (mapped: boolean) => void;
   onClose: () => void;
 }
 
 /** Every stop of one train, also those outside the section. */
-export function TrainDetails({ run, section, stations, dark, split, onClose }: Props) {
+export function TrainDetails({ run, section, stations, dark, split, mapped, onMapped, onClose }: Props) {
   const t = useTexts();
   const pane = useRef<HTMLElement>(null);
   const inside = new Set(section.stations);
@@ -45,6 +48,10 @@ export function TrainDetails({ run, section, stations, dark, split, onClose }: P
               → {run.train.to} · {t.categories[run.train.c]}
               {run.offset !== 0 && ` · ${t.previousDayTrain}`}
             </p>
+            <button type="button" className="map-route" aria-pressed={mapped} onClick={() => onMapped(!mapped)}>
+              <Icon name="route" />
+              {t.routeOnMap}
+            </button>
           </div>
           <button type="button" className="icon" aria-label={t.close} onClick={onClose}>
             <Icon name="close" />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Base } from './data.ts';
 import { Diagram } from './diagram/Diagram.tsx';
 import { Key } from './diagram/Key.tsx';
@@ -25,6 +25,8 @@ interface Props {
   minutes: number;
   dark: boolean;
   split: Split;
+  /** Shows a train's whole route on the map, or none */
+  onMap: (run: Run | null) => void;
   onDate: (date: string | null) => void;
   onTrim: (from: string | null, to: string | null) => void;
   onClose: () => void;
@@ -32,7 +34,7 @@ interface Props {
 
 const NO_RUNS: Run[] = [];
 
-export function Panel({ base, section, title, line, date, today, minutes, dark, split, onDate, onTrim, onClose }: Props) {
+export function Panel({ base, section, title, line, date, today, minutes, dark, split, onMap, onDate, onTrim, onClose }: Props) {
   const t = useTexts();
   const { meta, network } = base;
   const [files, retry] = useTrains(section.files);
@@ -40,6 +42,12 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
   const [direction, setDirection] = useState<0 | 1 | -1>(0);
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // Stays on from one train to the next, until none is selected
+  const [mapped, setMapped] = useState(false);
+  const select = (key: string | null) => {
+    setSelected(key);
+    if (key === null) setMapped(false);
+  };
 
   const all = useMemo(
     () =>
@@ -56,6 +64,11 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
   );
   const runs = useMemo(() => oneWay.filter((r) => !hidden.includes(r.train.c)), [oneWay, hidden]);
   const run = runs.find((r) => r.key === selected) ?? null;
+  const mappedRun = mapped ? run : null;
+  useEffect(() => {
+    onMap(mappedRun);
+    return () => onMap(null);
+  }, [mappedRun, onMap]);
   const categories = useMemo(
     () =>
       ([0, 1, 2, 3] as Category[]).map((c) => {
@@ -207,7 +220,7 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             stations={network.stations}
             dark={dark}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={select}
           />
         ) : (
           <Diagram
@@ -220,7 +233,7 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             now={date === today ? minutes : null}
             dark={dark}
             selected={run?.key ?? null}
-            onSelect={setSelected}
+            onSelect={select}
           />
         )}
         {run && (
@@ -230,7 +243,9 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             stations={network.stations}
             dark={dark}
             split={split}
-            onClose={() => setSelected(null)}
+            mapped={mapped}
+            onMapped={setMapped}
+            onClose={() => select(null)}
           />
         )}
         {files.state === 'loading' && <p className="notice">{t.loading}</p>}
