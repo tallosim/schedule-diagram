@@ -13,6 +13,7 @@ import type { Section } from './route/section.ts';
 import { addDays, dayNumber } from './shared/days.ts';
 import { BUS, type Category, type Line, type Train } from './shared/types.ts';
 import type { Split } from './Splitter.tsx';
+import { timetablesOn } from './timetables.ts';
 
 interface Props {
   base: Base;
@@ -91,6 +92,7 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
   const name = (i: number) => network.stations[i].name;
   const [first, last] = [section.stations[0], section.stations.at(-1)!];
   const whole = line !== null && section.stations.length === line.stations.length;
+  const official = line ? timetablesOn(line, network.book, date) : [];
   const shownKey = section.stations.join();
 
   return (
@@ -194,6 +196,29 @@ export function Panel({ base, section, title, line, date, today, minutes, dark, 
             </button>
           )}
         </div>
+        {official.length > 0 && (
+          <div className="official">
+            {official.length > 1 && <span>{t.official}</span>}
+            {official.map(({ label, url }) => {
+              const full = label ? `${t.official} ${label} (PDF)` : `${t.officialBook} (PDF)`;
+              return (
+                <a
+                  key={url}
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  hrefLang="hu"
+                  type="application/pdf"
+                  aria-label={full}
+                  title={full}
+                >
+                  {official.length > 1 ? label : label ? t.official : t.officialBook}
+                  <Icon name="external" />
+                </a>
+              );
+            })}
+          </div>
+        )}
         <div className="types" role="group" aria-label={t.trainTypes}>
           {categories.map(({ c, count, keys }) => (
             <button

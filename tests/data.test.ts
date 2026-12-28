@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { completeLine, mention } from '../scripts/lib/lines.ts';
 import { Graph } from '../scripts/lib/graph.ts';
 import { parseTime, routeColors, serviceDays, type Feed, type Trip } from '../scripts/lib/gtfs.ts';
+import { readPage, timetablesOf } from '../scripts/lib/timetables.ts';
 import { buildTrains, categorize, trainLabel } from '../scripts/lib/trains.ts';
 import { addTypes, type TypeTables } from '../scripts/lib/types.ts';
 import { dayNumber, isoDay, runsOn, toMask, weekday } from '../src/shared/days.ts';
@@ -129,6 +130,40 @@ describe('completeLine', () => {
   it('matches by town', () => {
     expect(mention('Budapest–Pécs', 'Budapest-Déli')).toBe(0);
     expect(mention('Budapest–Pécs', 'Dombóvár')).toBe(-1);
+  });
+});
+
+describe('printed timetables', () => {
+  const link = (file: string, text: string) =>
+    `<td><a href="https://www.mavcsoport.hu/sites/default/files/${file}.pdf" type="application/pdf; length=1" title="x">${text}</a></td>`;
+  const listed = readPage(
+    [
+      link('book', '2026-2027. évi belföldi vasúti közszolgáltatási menetrend – Érvényes: 2026. december 13-tól 2027. december 11-ig.'),
+      link('30a_tel', '30a vonal: Budapest — Székesfehérvár | Érvényes: 2027. április 25-ig és 2027. szeptember 20-tól.'),
+      link('30', '30-as vonal: [Budapest —] Székesfehérvár — Nagykanizsa | Érvényes:  2027. június 19-től 2027. augusztus 29-ig.'),
+      link('45-46', '45-ös vonal: Székesfehérvár — Sárbogárd / 46-os vonal: Sárbogárd — Baja | Érvényes: 2026. december 13-tól.'),
+      link('131', '131A — 131-es vonal (TramTrain): Szeged — Hódmezővásárhely | Érvényes: 2026. december 13-tól.'),
+      link('10', '10-es vonal Győr — Celldömölk | Érvényes: 2026. december 13-tól.'),
+      link('statement', 'Akadálymentesítési nyilatkozat'),
+      '<a href="https://example.com/1.pdf">1-es vonal: X | Érvényes: 2026. december 13-tól.</a>',
+    ].join('\n'),
+  );
+  it('reads the lines of each', () => {
+    expect(listed.map((l) => l.refs)).toEqual([[], ['30a'], ['30'], ['45', '46'], ['131a', '131'], ['10']]);
+  });
+  it('reads the validity, open ends included', () => {
+    expect(listed[1].days).toEqual([['2026-12-13', '2027-04-25'], ['2027-09-20', '2027-12-11']]);
+    expect(listed[2].days).toEqual([['2027-06-19', '2027-08-29']]);
+  });
+  it('finds those of a line', () => {
+    const labels = (ref: string, ...known: string[]) =>
+      timetablesOf(ref, listed, new Set([ref.toLowerCase(), ...known])).map((l) => l.label);
+    expect(labels('30')).toEqual(['30a', '30']);
+    expect(labels('30', '30a')).toEqual(['30']);
+    expect(labels('46')).toEqual(['45/46']);
+    expect(labels('131A')).toEqual(['131A/131']);
+    expect(labels('10d')).toEqual(['10']);
+    expect(labels('7')).toEqual([]);
   });
 });
 

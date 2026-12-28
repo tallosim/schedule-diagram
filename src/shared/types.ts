@@ -15,6 +15,15 @@ export interface Station {
   lat: number;
 }
 
+/** One of MÁV's printed timetables */
+export interface Timetable {
+  /** The printed line numbers, such as 30a or 45/46; empty for the book of the whole network */
+  label: string;
+  url: string;
+  /** First and last days of validity, YYYY-MM-DD */
+  days: [from: string, to: string][];
+}
+
 export interface Line {
   /** URL-safe and unique, normally the line number */
   id: string;
@@ -27,6 +36,8 @@ export interface Line {
   km: number[];
   /** Distinct trains in the feed that use the line */
   trains: number;
+  /** All of the year. Missing if MÁV prints none for the line. */
+  timetables?: Timetable[];
 }
 
 /** Stations that trains pass one after the other: a, b, km, files holding those trains, and minutes at a fast train's pace */
@@ -38,6 +49,8 @@ export interface Network {
   links: Link[];
   /** The different ways trains run: how many run each in the whole timetable, and the stations */
   ways: [runs: number, stations: number[]][];
+  /** The printed timetable of the whole network, in one or more editions */
+  book?: Timetable[];
 }
 
 export interface Meta {

@@ -16,11 +16,11 @@ The site is static. One GitHub Action downloads MÁV's timetable every night. An
 
 | Workflow | Runs | What it does |
 |---|---|---|
-| Fetch the timetable | Every night | Downloads the timetable, checks that the data builds from it, and saves it in the Actions cache |
+| Fetch the timetable | Every night | Downloads the timetable and the links to the printed ones, checks that the data builds from them, and saves them in the Actions cache |
 | Build and deploy | On every push to `main`, and after each successful fetch | Builds the data and the site from the saved timetable, and publishes them |
 | Refresh the railway lines | Monthly | Downloads the OpenStreetMap data, tests it with the saved timetable, and opens a pull request |
 
-Only the first one contacts MÁV. GitHub deletes a cache that nothing has used for 7 days, so after a longer pause run *Fetch the timetable* again by hand.
+Only the first one contacts MÁV. It also lists the links to the printed timetables; if that fails, the last list stays in use. GitHub deletes a cache that nothing has used for 7 days, so after a longer pause run *Fetch the timetable* again by hand.
 
 GitHub pauses scheduled workflows in public repositories after 60 days without activity. Merging the monthly pull request normally prevents that.
 
@@ -50,6 +50,7 @@ npm run dev
 | `npm run build` | Type check and production build into `dist/` |
 | `npm run data:gtfs` | Downloads the timetable into `data/gtfs/` |
 | `npm run data:build` | Writes `public/data/`. `VERBOSE=1` prints every line with its stations |
+| `npm run data:timetables` | Lists the links to MÁV's printed timetables in `data/gtfs/timetables.json` |
 | `npm run data:osm` | Downloads the railway lines again into `data/osm/` |
 
 ## Where the data comes from
@@ -59,11 +60,14 @@ npm run dev
 | [MÁV GTFS](https://www.mavcsoport.hu/gtfs/gtfsMavMenetrend.zip), login required | Trains, times, running days, stations | Every night |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) through Overpass | Line numbers, names and tracks | Monthly, as a pull request |
 | [OpenFreeMap](https://openfreemap.org) | Background map | Live |
+| [MÁV's printed timetables](https://www.mavcsoport.hu/mav-szemelyszallitas/belfoldi-utazas/2026-2027-evi-belfoldi-kozszolgaltatasi-menetrend) | Links to the official timetable of a line | Every night |
 | [MÁV's timetable guide](https://www.mavcsoport.hu/sites/default/files/upload/page/utmutato_es_kozlekedesi_naptar_a_2026-2027._evi_belfoldi_menetrendhez_v1118.pdf) | Train type badges, request stop sign | Fixed |
 
 MÁV's feed does not say which line a train runs on. The build puts every pair of consecutive stops on the OpenStreetMap track network, finds the stations in between, and works out the lines from that. `data/overrides.json` holds the few manual corrections
 
 Many trains come without their type: *182 HERNÁD* instead of *IC 182*. `data/train-types.json` adds it by train number, copied from [MÁV's printed timetable](https://www.mavcsoport.hu/sites/default/files/upload/page/2026-2027._evi_belfoldi_vasuti_kozszolgaltatasi_menetrend_v1222.pdf). It is valid until 11 December 2027 and has to be replaced with the next timetable.
+
+The links to the printed timetables follow the chosen date, because some lines have a separate one for each season. If a line has none for the day, the link opens the book of the whole network. The page has a new address every year: change it in `scripts/fetch-timetables.ts`.
 
 The data build stops if the feed does not cover today, if there are too few trains, or if under 98% of the stop pairs can be placed on the tracks. A bad download is then not saved, and the last good site stays online.
 

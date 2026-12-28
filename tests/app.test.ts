@@ -8,6 +8,7 @@ import { between } from '../src/map/geometry.ts';
 import { trainRoute } from '../src/map/train.ts';
 import { lineSection, routeSection } from '../src/route/section.ts';
 import type { Line, Network, Path, Train, TrainFile } from '../src/shared/types.ts';
+import { timetablesOn } from '../src/timetables.ts';
 import { clock, fold, todayInHungary } from '../src/time.ts';
 import { formatView, parseView } from '../src/url.ts';
 
@@ -46,6 +47,21 @@ describe('sections', () => {
   it('says so when there is no route', () => {
     expect(routeSection(network, [0, 5])).toBeNull();
     expect(routeSection(network, [0, 0])).toBeNull();
+  });
+});
+
+describe('printed timetables', () => {
+  const winter = { label: '30', url: 'winter', days: [['2026-12-13', '2027-04-25'], ['2027-09-20', '2027-12-11']] as [string, string][] };
+  const book = [{ label: '', url: 'book', days: [['2026-12-13', '2027-12-11']] as [string, string][] }];
+  const urls = (date: string, l: Line = { ...line, timetables: [winter] }) => timetablesOn(l, book, date).map((t) => t.url);
+  it('follow the date, with the book in the gaps', () => {
+    expect(urls('2027-04-25')).toEqual(['winter']);
+    expect(urls('2027-04-26')).toEqual(['book']);
+    expect(urls('2027-09-20')).toEqual(['winter']);
+    expect(urls('2026-12-12')).toEqual([]);
+  });
+  it('are left out for a line that MÁV prints none for', () => {
+    expect(urls('2027-01-01', line)).toEqual([]);
   });
 });
 
