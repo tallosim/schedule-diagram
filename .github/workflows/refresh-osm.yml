@@ -22,10 +22,17 @@ jobs:
       - run: npm ci
       - run: npm run data:osm
       # A change in OpenStreetMap can break the routing, so test it against the current timetable.
-      - run: npm run data:gtfs
-        env:
-          MAV_GTFS_USER: ${{ secrets.MAV_GTFS_USER }}
-          MAV_GTFS_PASSWORD: ${{ secrets.MAV_GTFS_PASSWORD }}
+      - name: Get the latest timetable
+        id: gtfs
+        uses: actions/cache/restore@v6
+        with:
+          path: data/gtfs
+          key: gtfs-latest
+          restore-keys: gtfs-
+      - if: steps.gtfs.outputs.cache-matched-key == ''
+        run: |
+          echo "::error::There is no saved timetable. Run the workflow 'Fetch the timetable' first."
+          exit 1
       - run: npm run data:build
       - name: Open a pull request
         env:

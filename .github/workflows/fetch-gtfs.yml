@@ -1,0 +1,39 @@
+name: Fetch the timetable
+
+on:
+  schedule:
+    # 03:23 UTC: 04:23 in winter and 05:23 in summer in Hungary
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gtfs
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Download the timetable
+        run: npm run data:gtfs
+        env:
+          MAV_GTFS_USER: ${{ secrets.MAV_GTFS_USER }}
+          MAV_GTFS_PASSWORD: ${{ secrets.MAV_GTFS_PASSWORD }}
+      # Fails on an unusable feed, so the other workflows keep using the last good one.
+      - name: Check the timetable
+        run: npm run data:build
+      # The cache and not an artifact: anyone can download the artifacts of a public
+      # repository, and the feed needs a login. "Build and deploy" starts when this is done.
+      - uses: actions/cache/save@v6
+        with:
+          path: data/gtfs
+          key: gtfs-${{ github.run_id }}-${{ github.run_attempt }}

@@ -2,7 +2,7 @@
 
 Time–distance diagrams (*menetrendábra*) for Hungarian railway lines. Pick a line on the map, or any two stations, and see every passenger train of the day as a line: time runs across, stations run down the side.
 
-The site is static. A scheduled GitHub Action downloads MÁV's timetable every night, turns it into small JSON files and publishes the result on GitHub Pages. There is no server and no database.
+The site is static. One GitHub Action downloads MÁV's timetable every night. Another turns it into small JSON files, builds the site and publishes it on GitHub Pages. There is no server and no database.
 
 ## Set it up on GitHub
 
@@ -10,7 +10,17 @@ The site is static. A scheduled GitHub Action downloads MÁV's timetable every n
 2. **Settings → Pages → Source:** choose *GitHub Actions*.
 3. **Settings → Secrets and variables → Actions:** add `MAV_GTFS_USER` and `MAV_GTFS_PASSWORD`, the login you received from MÁV.
 4. **Settings → Actions → General:** tick *Allow GitHub Actions to create and approve pull requests*. Only the monthly refresh of the railway lines needs this.
-5. Run **Actions → Build and deploy** once by hand.
+5. Run **Actions → Fetch the timetable** once by hand. *Build and deploy* starts by itself when it is done. Until then, *Build and deploy* fails because there is no saved timetable.
+
+## The workflows
+
+| Workflow | Runs | What it does |
+|---|---|---|
+| Fetch the timetable | Every night | Downloads the timetable, checks that the data builds from it, and saves it in the Actions cache |
+| Build and deploy | On every push to `main`, and after each successful fetch | Builds the data and the site from the saved timetable, and publishes them |
+| Refresh the railway lines | Monthly | Downloads the OpenStreetMap data, tests it with the saved timetable, and opens a pull request |
+
+Only the first one contacts MÁV. GitHub deletes a cache that nothing has used for 7 days, so after a longer pause run *Fetch the timetable* again by hand.
 
 GitHub pauses scheduled workflows in public repositories after 60 days without activity. Merging the monthly pull request normally prevents that.
 
@@ -53,7 +63,7 @@ npm run dev
 
 MÁV's feed does not say which line a train runs on. The build puts every pair of consecutive stops on the OpenStreetMap track network, finds the stations in between, and works out the lines from that. `data/overrides.json` holds the few manual corrections.
 
-The build stops without publishing if the feed does not cover today, if there are too few trains, or if under 98% of the stop pairs can be placed on the tracks. The last good site then stays online.
+The data build stops if the feed does not cover today, if there are too few trains, or if under 98% of the stop pairs can be placed on the tracks. A bad download is then not saved, and the last good site stays online.
 
 ## Limits
 
