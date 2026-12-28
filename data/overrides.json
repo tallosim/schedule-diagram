@@ -1,0 +1,15 @@
+{
+  "excludeRelations": {
+    "7501586": "Vienna–Deutschkreutz, foreign line",
+    "3774042": "Vienna–Győr, foreign line",
+    "1646296": "Croatian line M201",
+    "1650548": "Croatian line M501",
+    "10840298": "Former alignment of line 25",
+    "10809300": "Dismantled Szeged–Pusztamérges line",
+    "10811870": "Dismantled Szeged light railway",
+    "10812281": "Dismantled Cegléd–Hantháza line"
+  },
+  "avoidRelations": {
+    "14880179": "Line 32, the curve at Érd: GTFS shapes show Pécs-line trains staying on line 40"
+  }
+}

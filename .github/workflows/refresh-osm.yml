@@ -1,0 +1,48 @@
+name: Refresh the railway lines
+
+on:
+  schedule:
+    - cron: '41 2 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run data:osm
+      # A change in OpenStreetMap can break the routing, so test it against the current timetable.
+      - run: npm run data:gtfs
+        env:
+          MAV_GTFS_USER: ${{ secrets.MAV_GTFS_USER }}
+          MAV_GTFS_PASSWORD: ${{ secrets.MAV_GTFS_PASSWORD }}
+      - run: npm run data:build
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/osm; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          branch="osm-$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add data/osm
+          git commit -m "Refresh the railway lines from OpenStreetMap"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]; then
+            gh pr create --head "$branch" --title "Refresh the railway lines from OpenStreetMap" \
+              --body "Monthly snapshot. The data build passed with the current timetable."
+          fi

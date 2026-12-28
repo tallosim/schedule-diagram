@@ -1,0 +1,210 @@
+import { useMemo, useState } from 'react';
+import type { Base } from './data.ts';
+import { Diagram } from './diagram/Diagram.tsx';
+import { type Run, runsFor } from './diagram/runs.ts';
+import { TrainDetails } from './diagram/TrainDetails.tsx';
+import { TrainList } from './diagram/TrainList.tsx';
+import { useTrains } from './hooks.ts';
+import { useTexts } from './i18n/index.ts';
+import type { Section } from './route/section.ts';
+import { addDays, dayNumber } from './shared/days.ts';
+import { BUS, type Line } from './shared/types.ts';
+
+interface Props {
+  base: Base;
+  section: Section;
+  title: string;
+  /** Present when a single line is shown, which can be trimmed */
+  line: Line | null;
+  date: string;
+  today: string;
+  minutes: number;
+  dark: boolean;
+  onDate: (date: string | null) => void;
+  onTrim: (from: string | null, to: string | null) => void;
+}
+
+const NO_RUNS: Run[] = [];
+
+export function Panel({ base, section, title, line, date, today, minutes, dark, onDate, onTrim }: Props) {
+  const t = useTexts();
+  const { meta, network } = base;
+  const [files, retry] = useTrains(section.files);
+  const [hidden, setHidden] = useState<number[]>([BUS]);
+  const [direction, setDirection] = useState<0 | 1 | -1>(0);
+  const [asList, setAsList] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const all = useMemo(
+    () =>
+      files.state === 'ready'
+        ? runsFor(files.value, section, dayNumber(date) - dayNumber(meta.firstDay))
+        : NO_RUNS,
+    [files, section, date, meta],
+  );
+  const oneWay = useMemo(
+    () => (direction ? all.filter((r) => r.direction === direction) : all),
+    [all, direction],
+  );
+  const runs = useMemo(() => oneWay.filter((r) => !hidden.includes(r.train.c)), [oneWay, hidden]);
+  const run = runs.find((r) => r.key === selected) ?? null;
+  const counts = [0, 1, 2, 3].map((c) => oneWay.filter((r) => r.train.c === c).length);
+
+  const name = (i: number) => network.stations[i].name;
+  const [first, last] = [section.stations[0], section.stations.at(-1)!];
+  const whole = line !== null && section.stations.length === line.stations.length;
+  const shownKey = section.stations.join();
+
+  return (
+    <section className="panel" aria-label={title}>
+      <div className="controls">
+        <div className="title">
+          {line && <span className="badge big">{line.ref}</span>}
+          <h2>{title}</h2>
+          <span className="km">{Math.round(section.km.at(-1)!)} km</span>
+        </div>
+        {line && (
+          <div className="group">
+            <label>
+              {t.from}
+              <select
+                value={network.stations[first].id}
+                onChange={(e) => onTrim(e.target.value, network.stations[last].id)}
+              >
+                {line.stations.map((s) => (
+                  <option key={s} value={network.stations[s].id} disabled={s === last}>
+                    {name(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t.to}
+              <select
+                value={network.stations[last].id}
+                onChange={(e) => onTrim(network.stations[first].id, e.target.value)}
+              >
+                {line.stations.map((s) => (
+                  <option key={s} value={network.stations[s].id} disabled={s === first}>
+                    {name(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!whole && (
+              <button type="button" onClick={() => onTrim(null, null)}>
+                {t.wholeLine}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="group">
+          <button
+            type="button"
+            className="icon"
+            aria-label={t.previousDay}
+            disabled={date <= meta.firstDay}
+            onClick={() => onDate(addDays(date, -1))}
+          >
+            ‹
+          </button>
+          <label>
+            <span className="sr-only">{t.date}</span>
+            <input
+              type="date"
+              value={date}
+              min={meta.firstDay}
+              max={meta.lastDay}
+              onChange={(e) => e.target.value && onDate(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="icon"
+            aria-label={t.nextDay}
+            disabled={date >= meta.lastDay}
+            onClick={() => onDate(addDays(date, 1))}
+          >
+            ›
+          </button>
+          {date !== today && (
+            <button type="button" onClick={() => onDate(null)}>
+              {t.today}
+            </button>
+          )}
+        </div>
+        <label>
+          {t.direction}
+          <select value={direction} onChange={(e) => setDirection(Number(e.target.value) as 0 | 1 | -1)}>
+            <option value={0}>{t.both}</option>
+            <option value={1}>{t.towards(name(last))}</option>
+            <option value={-1}>{t.towards(name(first))}</option>
+          </select>
+        </label>
+        <div className="group types" role="group" aria-label={t.trainTypes}>
+          {t.categories.map((label, c) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={!hidden.includes(c)}
+              disabled={counts[c] === 0}
+              onClick={() => setHidden((h) => (h.includes(c) ? h.filter((x) => x !== c) : [...h, c]))}
+            >
+              <i className={`key c${c}`} />
+              {label} <small>{counts[c]}</small>
+            </button>
+          ))}
+        </div>
+        <div className="group tabs" role="group" aria-label={t.view}>
+          <button type="button" aria-pressed={!asList} onClick={() => setAsList(false)}>
+            {t.diagram}
+          </button>
+          <button type="button" aria-pressed={asList} onClick={() => setAsList(true)}>
+            {t.list}
+          </button>
+        </div>
+      </div>
+
+      <div className={files.state === 'loading' ? 'stage busy' : 'stage'}>
+        {asList ? (
+          <TrainList
+            runs={runs}
+            section={section}
+            stations={network.stations}
+            selected={selected}
+            onSelect={setSelected}
+          />
+        ) : (
+          <Diagram
+            key={shownKey}
+            name={title}
+            section={section}
+            stations={network.stations}
+            runs={runs}
+            now={date === today ? minutes : null}
+            dark={dark}
+            selected={run?.key ?? null}
+            onSelect={setSelected}
+          />
+        )}
+        {run && (
+          <TrainDetails run={run} section={section} stations={network.stations} onClose={() => setSelected(null)} />
+        )}
+        {files.state === 'loading' && <p className="notice">{t.loading}</p>}
+        {files.state === 'failed' && (
+          <p className="notice" role="alert">
+            {t.loadFailed}{' '}
+            <button type="button" onClick={retry}>
+              {t.retry}
+            </button>
+          </p>
+        )}
+        {files.state === 'ready' && runs.length === 0 && <p className="notice">{t.noTrains}</p>}
+      </div>
+      <p className="hint">
+        <span aria-live="polite">{t.count(runs.length)}</span>
+        {!asList && <span className="help"> · {t.diagramHelp}</span>}
+      </p>
+    </section>
+  );
+}
