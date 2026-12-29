@@ -14,6 +14,7 @@ interface Props {
   /** Shown while the field is not being edited */
   value?: string;
   hideLabel?: boolean;
+  autoFocus?: boolean;
   onPick: (hit: Hit) => void;
 }
 
@@ -26,7 +27,7 @@ interface Option {
 
 const LIMIT = 8;
 
-export function Search({ network, label, stationsOnly, value = '', hideLabel, onPick }: Props) {
+export function Search({ network, label, stationsOnly, value = '', hideLabel, autoFocus, onPick }: Props) {
   const t = useTexts();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -88,6 +89,7 @@ export function Search({ network, label, stationsOnly, value = '', hideLabel, on
         type="text"
         role="combobox"
         autoComplete="off"
+        autoFocus={autoFocus}
         spellCheck={false}
         placeholder={hideLabel ? label : undefined}
         aria-expanded={open}

@@ -66,6 +66,8 @@ function Main({ base, view, update }: MainProps) {
   const [popup, setPopup] = useState<(Omit<MapPopup, 'x' | 'y'> & { x?: number; y?: number }) | null>(null);
   const [mappedRun, setMappedRun] = useState<Run | null>(null);
   const [focus, setFocus] = useState<{ station: number } | null>(null);
+  /** With a diagram open the search is folded away behind its button until asked for */
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     const close = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null);
@@ -112,23 +114,28 @@ function Main({ base, view, update }: MainProps) {
     document.title = title ? `${line ? `${line.ref} ` : ''}${title} · ${t.title}` : t.title;
   }, [title, line, t]);
 
+  const showSearch = !section || searching;
   const showLine = (id: string) => {
     setPopup(null);
+    setSearching(false);
     update({ mode: 'line', line: id, from: null, to: null });
   };
   const setPoint = (index: number, station: number | null) => {
     const route = view.mode === 'route' ? [...view.route] : ['', ''];
     route[index < 0 ? route.length + index : index] = station === null ? '' : network.stations[station].id;
     setPopup(null);
+    setSearching(false);
     update({ mode: 'route', route });
   };
   const addVia = (station: number) => {
     setPopup(null);
+    setSearching(false);
     const route = view.mode === 'route' ? view.route : ['', ''];
     update({ mode: 'route', route: [...route.slice(0, -1), network.stations[station].id, route.at(-1)!] });
   };
   const goTo = (hit: Hit) => {
     if (hit.kind === 'line') return showLine(hit.id);
+    setSearching(false);
     setFocus({ station: hit.index });
     setPopup({ station: hit.index, lines: [] });
   };
@@ -156,6 +163,18 @@ function Main({ base, view, update }: MainProps) {
             {t.title}
           </h1>
           <div className="settings">
+            {section && (
+              <button
+                type="button"
+                className="icon"
+                aria-expanded={searching}
+                aria-label={searching ? t.closeSearch : t.search}
+                title={searching ? t.closeSearch : t.search}
+                onClick={() => setSearching(!searching)}
+              >
+                <Icon name={searching ? 'close' : 'search'} />
+              </button>
+            )}
             <button
               type="button"
               className="icon"
@@ -176,58 +195,62 @@ function Main({ base, view, update }: MainProps) {
               <Flag lang={otherLang} />
             </button>
           </div>
-          <div className="tabs" role="group">
-            <button type="button" aria-pressed={view.mode === 'line'} onClick={() => update({ mode: 'line' })}>
-              {t.lineMode}
-            </button>
-            <button type="button" aria-pressed={view.mode === 'route'} onClick={() => update({ mode: 'route' })}>
-              {t.routeMode}
-            </button>
-          </div>
-          {view.mode === 'line' ? (
-            <Search network={network} label={t.search} hideLabel onPick={goTo} />
-          ) : (
-            <div className="route">
-              {points.map((p, i) => {
-                const end = i === points.length - 1;
-                return (
-                  // Fields are told apart by their place in the route
-                  <div className="point" key={i}>
-                    <Search
-                      network={network}
-                      stationsOnly
-                      label={i === 0 ? t.start : end ? t.end : t.via}
-                      value={p === null ? '' : name(p)}
-                      onPick={(hit) => hit.kind === 'station' && setPoint(i, hit.index)}
-                    />
-                    {i > 0 && !end && (
-                      <button
-                        type="button"
-                        className="icon"
-                        aria-label={`${t.remove}: ${p === null ? t.via : name(p)}`}
-                        onClick={() => update({ route: view.route.filter((_, j) => j !== i) })}
-                      >
-                        <Icon name="close" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              <div className="group">
-                <button type="button" onClick={() => update({ route: view.route.toReversed() })}>
-                  <Icon name="swap" />
-                  {t.swap}
+          {showSearch && (
+            <>
+              <div className="tabs" role="group">
+                <button type="button" aria-pressed={view.mode === 'line'} onClick={() => update({ mode: 'line' })}>
+                  {t.lineMode}
                 </button>
-                <button
-                  type="button"
-                  disabled={points.some((p) => p === null)}
-                  onClick={() => update({ route: [...view.route.slice(0, -1), '', view.route.at(-1)!] })}
-                >
-                  <Icon name="plus" />
-                  {t.via}
+                <button type="button" aria-pressed={view.mode === 'route'} onClick={() => update({ mode: 'route' })}>
+                  {t.routeMode}
                 </button>
               </div>
-            </div>
+              {view.mode === 'line' ? (
+                <Search network={network} label={t.search} hideLabel autoFocus={searching} onPick={goTo} />
+              ) : (
+                <div className="route">
+                  {points.map((p, i) => {
+                    const end = i === points.length - 1;
+                    return (
+                      // Fields are told apart by their place in the route
+                      <div className="point" key={i}>
+                        <Search
+                          network={network}
+                          stationsOnly
+                          label={i === 0 ? t.start : end ? t.end : t.via}
+                          value={p === null ? '' : name(p)}
+                          onPick={(hit) => hit.kind === 'station' && setPoint(i, hit.index)}
+                        />
+                        {i > 0 && !end && (
+                          <button
+                            type="button"
+                            className="icon"
+                            aria-label={`${t.remove}: ${p === null ? t.via : name(p)}`}
+                            onClick={() => update({ route: view.route.filter((_, j) => j !== i) })}
+                          >
+                            <Icon name="close" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="group">
+                    <button type="button" onClick={() => update({ route: view.route.toReversed() })}>
+                      <Icon name="swap" />
+                      {t.swap}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={points.some((p) => p === null)}
+                      onClick={() => update({ route: [...view.route.slice(0, -1), '', view.route.at(-1)!] })}
+                    >
+                      <Icon name="plus" />
+                      {t.via}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
           {!section &&
             (view.mode === 'route' && points.every((p) => p !== null) ? (
@@ -332,6 +355,7 @@ function Main({ base, view, update }: MainProps) {
               onTrim={(from, to) => update({ from, to })}
               onClose={() => {
                 setPopup(null);
+                setSearching(false);
                 update(line ? { line: null, from: null, to: null } : { route: ['', ''] });
               }}
             />
